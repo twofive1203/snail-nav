@@ -1,7 +1,7 @@
 const KV_KEY = "nebula_nav_config_v1";
 
 const DEFAULT_CONFIG = {
-  siteTitle: "NEBULA NAV",
+  siteTitle: "SNAIL NAV",
   bgMode: "constellation",
   groups: [
     {
@@ -104,7 +104,7 @@ export async function onRequestPut(context) {
 
     const validModes = ["constellation", "warp", "matrix"];
     const sanitized = {
-      siteTitle: String(body.siteTitle || "NEBULA NAV").trim().slice(0, 32) || "NEBULA NAV",
+      siteTitle: String(body.siteTitle || "SNAIL NAV").trim().slice(0, 32) || "SNAIL NAV",
       bgMode: validModes.includes(body.bgMode) ? body.bgMode : "constellation",
       groups: body.groups
     };

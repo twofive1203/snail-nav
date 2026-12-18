@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nebula Nav · 星云导航</title>
+  <title>SNAIL NAV · 蜗牛导航</title>
   <style>
     :root {
       --bg-dark: #070b14;
@@ -488,7 +488,7 @@
 
   <div class="container">
     <header class="top-bar">
-      <div class="brand" id="site-brand">✦ NEBULA NAV</div>
+      <div class="brand" id="site-brand">✦ SNAIL NAV</div>
     </header>
 
     <section class="hero">
@@ -520,7 +520,7 @@
       </div>
 
       <div id="panel-slot">
-        <div class="tab-panel"><div class="empty-state">正在同步星云导航数据...</div></div>
+        <div class="tab-panel"><div class="empty-state">正在同步蜗牛导航数据...</div></div>
       </div>
     </main>
   </div>
@@ -534,7 +534,7 @@
     const ACTIVE_GROUP_KEY = "nebula_nav_active_group";
     const ENGINE_KEY = "nebula_nav_engine";
 
-    let config = { siteTitle: "NEBULA NAV", bgMode: "constellation", groups: [] };
+    let config = { siteTitle: "SNAIL NAV", bgMode: "constellation", groups: [] };
     let activeGroupId = localStorage.getItem(ACTIVE_GROUP_KEY) || null;
     let filterQuery = "";
     let lastSearchMatches = [];
@@ -877,9 +877,9 @@
         if (!res.ok) throw new Error("API Error");
         const data = await res.json();
         config = data;
-        const title = config.siteTitle || "NEBULA NAV";
+        const title = config.siteTitle || "SNAIL NAV";
         document.getElementById("site-brand").textContent = `✦ ${title}`;
-        document.title = `${title} · 星云导航`;
+        document.title = `${title} · 蜗牛导航`;
         bgController.setMode(config.bgMode || "constellation");
         render();
       } catch (err) {

@@ -125,7 +125,7 @@
       ctx.fillRect(0, 0, W, H);
       ctx.font = "15px monospace";
 
-      const chars = "01アイウエオカキクケコNEBULA✦";
+      const chars = "01アイウエオカキクケコSNAIL✦";
       for (let i = 0; i < matrixDrops.length; i++) {
         const text = chars[Math.floor(Math.random() * chars.length)];
         const x = i * 22;
