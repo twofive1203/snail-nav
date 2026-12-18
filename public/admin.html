@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>后台管理 · Nebula Nav</title>
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --glass-bg: rgba(18, 25, 43, 0.62);
+      --glass-card: rgba(255, 255, 255, 0.06);
+      --glass-card-hover: rgba(255, 255, 255, 0.13);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --accent-1: #00f2fe;
+      --accent-2: #4facfe;
+      --accent-3: #a855f7;
+      --success: #10b981;
+      --danger: #ff4d6d;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --shadow-glow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    .aurora-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background: radial-gradient(circle at 50% 0%, #101b38 0%, #060913 75%);
+    }
+
+    .aurora-orb { position: absolute; border-radius: 50%; filter: blur(110px); opacity: 0.42; pointer-events: none; }
+    .orb-1 { width: 480px; height: 480px; background: radial-gradient(circle, #4facfe, transparent 70%); top: -120px; left: -100px; }
+    .orb-2 { width: 520px; height: 520px; background: radial-gradient(circle, #a855f7, transparent 70%); bottom: -160px; right: -120px; }
+    #bg-canvas { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
+    /* ========== 登录门禁 ========== */
+    .login-view {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px;
+      padding: 34px 28px 28px;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 36px rgba(0, 242, 254, 0.12);
+    }
+
+    .login-title {
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .login-sub {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-sub);
+      margin-bottom: 24px;
+    }
+
+    .login-error {
+      display: none;
+      background: rgba(255, 77, 109, 0.16);
+      border: 1px solid rgba(255, 77, 109, 0.45);
+      color: #fda4af;
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .remember-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 12px 0 20px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+
+    .remember-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .remember-row a { color: var(--accent-2); text-decoration: none; }
+    .remember-row a:hover { text-decoration: underline; }
+
+    /* ========== 后台主界面 ========== */
+    .admin-view { display: none; max-width: 1240px; margin: 0 auto; padding: 28px 24px 80px; }
+    .admin-view.active { display: block; }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .brand-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sync-badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
+    .sync-badge.syncing {
+      background: rgba(79, 172, 254, 0.16);
+      border-color: rgba(79, 172, 254, 0.45);
+      color: #93c5fd;
+    }
+
+    .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      backdrop-filter: blur(14px);
+      transition: all 0.22s ease;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(0, 242, 254, 0.55); transform: translateY(-1px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.28), rgba(168, 85, 247, 0.35));
+      border-color: rgba(0, 242, 254, 0.5);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.44), rgba(168, 85, 247, 0.52));
+      box-shadow: 0 6px 24px rgba(79, 172, 254, 0.32);
+    }
+
+    .btn-danger {
+      background: rgba(255, 77, 109, 0.14);
+      border-color: rgba(255, 77, 109, 0.4);
+      color: #fda4af;
+    }
+
+    .btn-danger:hover { background: rgba(255, 77, 109, 0.3); color: #fff; border-color: var(--danger); }
+
+    /* 全局站点配置卡片 */
+    .settings-card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-glow);
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+
+    .setting-item label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .setting-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* Tab 栏 */
+    .tabs-bar-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 8px;
+      flex: 1;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 242, 254, 0.35) transparent;
+    }
+
+    .tab-item {
+      position: relative;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.5);
+      color: var(--text-sub);
+      font-size: 14px;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .tab-item:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+    .tab-item.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.24), rgba(168, 85, 247, 0.32));
+      border-color: rgba(0, 242, 254, 0.65);
+      box-shadow: 0 6px 20px rgba(0, 242, 254, 0.18);
+    }
+
+    .tab-item.drag-over {
+      border-color: var(--accent-1);
+      background: rgba(0, 242, 254, 0.3);
+      color: #fff;
+      transform: scale(1.05);
+    }
+
+    .tab-count { font-size: 11px; padding: 1px 7px; border-radius: 20px; background: rgba(255, 255, 255, 0.12); }
+
+    .tab-add-btn {
+      flex-shrink: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.45);
+      color: var(--text-sub);
+      font-size: 19px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+      transition: all 0.2s;
+    }
+
+    .tab-add-btn:hover { border-color: var(--accent-1); color: var(--accent-1); background: rgba(0, 242, 254, 0.1); }
+
+    /* 分组编辑面板 */
+    .tab-panel {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px 28px;
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .group-title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .group-icon { font-size: 20px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: rgba(255, 255, 255, 0.08); }
+    .group-title { font-size: 18px; font-weight: 600; }
+    .group-hint { font-size: 12px; color: #64748b; }
+    .group-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-sub);
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.14); border-color: rgba(0, 242, 254, 0.45); }
+    .icon-btn.primary { background: rgba(0, 242, 254, 0.15); border-color: rgba(0, 242, 254, 0.45); color: #e0faff; }
+    .icon-btn.del:hover { color: #ff8fa3; border-color: var(--danger); background: rgba(255, 77, 109, 0.16); }
+
+    /* 网址网格 */
+    .links-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+
+    .link-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 58px 14px 14px;
+      border-radius: var(--radius-md);
+      background: var(--glass-card);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: var(--text-main);
+      cursor: grab;
+      transition: all 0.2s;
+    }
+
+    .link-card:hover { background: var(--glass-card-hover); border-color: rgba(0, 242, 254, 0.5); }
+    .link-card.dragging { opacity: 0.35; }
+    .link-card.drag-over { border-color: var(--accent-1); box-shadow: 0 0 0 2px rgba(0, 242, 254, 0.45); }
+
+    .link-icon-wrap {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 20px;
+    }
+
+    .link-icon-wrap img { width: 24px; height: 24px; object-fit: contain; border-radius: 4px; }
+
+    .letter-avatar {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fff;
+    }
+
+    .link-info { min-width: 0; flex: 1; }
+    .link-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .link-host { font-size: 11px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 后台卡片常驻编辑/删除按钮，操作更顺手 */
+    .card-actions {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      transform: translateY(-50%);
+      display: flex;
+      gap: 5px;
+    }
+
+    .mini-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.85);
+      color: #cbd5e1;
+      font-size: 12px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s;
+    }
+
+    .mini-btn:hover { background: var(--accent-2); color: #fff; border-color: transparent; }
+    .mini-btn.del:hover { background: var(--danger); }
+
+    .add-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 68px;
+      border-radius: var(--radius-md);
+      border: 1px dashed rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-sub);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .add-link-card:hover { border-color: var(--accent-1); color: var(--accent-1); background: rgba(0, 242, 254, 0.06); }
+
+    .empty-state { text-align: center; padding: 56px 20px; color: var(--text-sub); }
+
+    /* 表单与弹窗 */
+    .form-input, .form-select {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-select option { background: #0f172a; color: #fff; }
+    .form-input:focus, .form-select:focus { border-color: var(--accent-1); box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.15); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.active { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .modal-title { font-size: 18px; font-weight: 600; }
+    .modal-close { background: transparent; border: none; color: var(--text-sub); font-size: 22px; cursor: pointer; }
+    .form-group { margin-bottom: 15px; }
+    .form-label { display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 6px; }
+    .form-hint { font-size: 11px; color: #64748b; margin-top: 5px; }
+
+    .emoji-picker { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .emoji-chip {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05); cursor: pointer; font-size: 16px; display: grid; place-items: center;
+    }
+    .emoji-chip:hover { background: rgba(0, 242, 254, 0.22); border-color: var(--accent-1); }
+
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(0, 242, 254, 0.45);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 30px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="aurora-bg">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+  </div>
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- 1. 后台密钥登录视图 -->
+  <section class="login-view" id="login-view">
+    <div class="login-card">
+      <div class="login-title">✦ NEBULA ADMIN</div>
+      <p class="login-sub">请输入部署时配置的后台密钥（ADMIN_KEY）</p>
+      <div class="login-error" id="login-error"></div>
+      <form id="login-form">
+        <div class="form-group">
+          <input type="password" class="form-input" id="admin-key-input" placeholder="输入后台管理密钥..." required autocomplete="current-password" />
+        </div>
+        <div class="remember-row">
+          <label><input type="checkbox" id="remember-key" checked /> 本设备记住登录</label>
+          <a href="/">← 返回导航前台</a>
+        </div>
+        <button type="submit" class="btn btn-primary" id="login-submit-btn" style="width:100%;padding:12px;">验证并进入后台</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. 后台管理主界面 -->
+  <div class="admin-view" id="admin-view">
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <div class="brand">✦ NEBULA 后台管理</div>
+        <span class="sync-badge" id="sync-badge">✓ 已连接 Cloudflare KV</span>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="btn-add-group">＋ 新建分组</button>
+        <a href="/" class="btn">🏠 查看前台</a>
+        <button class="btn btn-danger" id="btn-logout">退出登录</button>
+      </div>
+    </header>
+
+    <!-- 全局站点配置（原右上角功能全部集中于此） -->
+    <section class="settings-card">
+      <div class="setting-item">
+        <label for="site-title-input">站点名称</label>
+        <input type="text" class="form-input" id="site-title-input" maxlength="32" placeholder="NEBULA NAV" />
+      </div>
+      <div class="setting-item">
+        <label for="bg-mode-select">前台默认炫酷背景</label>
+        <select class="form-select" id="bg-mode-select">
+          <option value="constellation">🌌 星际连线（极光 + 鼠标交互粒子）</option>
+          <option value="warp">✨ 曲速星空（3D 太空跃迁）</option>
+          <option value="matrix">🟢 赛博矩阵（霓虹代码雨）</option>
+        </select>
+      </div>
+      <div class="setting-actions">
+        <button type="button" class="btn btn-primary" id="btn-save-settings">💾 保存全局设置</button>
+        <button type="button" class="btn" id="btn-export">⬇ 导出备份</button>
+        <button type="button" class="btn" id="btn-import">⬆ 导入配置</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" />
+      </div>
+    </section>
+
+    <!-- 分组与图标可视化管理区 -->
+    <main id="admin-nav-root"></main>
+  </div>
+
+  <!-- 分组弹窗 -->
+  <div class="modal-backdrop" id="group-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="group-modal-title">新建分组</div>
+        <button class="modal-close" data-close="group-modal">&times;</button>
+      </div>
+      <form id="group-form">
+        <input type="hidden" id="group-id-input" />
+        <div class="form-group">
+          <label class="form-label" for="group-name-input">分组名称 *</label>
+          <input type="text" class="form-input" id="group-name-input" placeholder="例如：常用工具、AI 实验室" required maxlength="24" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="group-icon-input">分组图标（Emoji）</label>
+          <input type="text" class="form-input" id="group-icon-input" placeholder="🚀" maxlength="4" />
+          <div class="emoji-picker" id="group-emoji-picker">
+            <button type="button" class="emoji-chip">🚀</button>
+            <button type="button" class="emoji-chip">⚡</button>
+            <button type="button" class="emoji-chip">🤖</button>
+            <button type="button" class="emoji-chip">💻</button>
+            <button type="button" class="emoji-chip">🎨</button>
+            <button type="button" class="emoji-chip">🎮</button>
+            <button type="button" class="emoji-chip">🎬</button>
+            <button type="button" class="emoji-chip">📚</button>
+            <button type="button" class="emoji-chip">🛠️</button>
+            <button type="button" class="emoji-chip">🌟</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close="group-modal">取消</button>
+          <button type="submit" class="btn btn-primary">保存分组</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 网站弹窗 -->
+  <div class="modal-backdrop" id="link-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="link-modal-title">新建网站</div>
+        <button class="modal-close" data-close="link-modal">&times;</button>
+      </div>
+      <form id="link-form">
+        <input type="hidden" id="link-origin-group-id" />
+        <input type="hidden" id="link-id-input" />
+        <div class="form-group">
+          <label class="form-label" for="link-group-select">所属分组</label>
+          <select class="form-select" id="link-group-select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="link-title-input">网站名称 *</label>
+          <input type="text" class="form-input" id="link-title-input" placeholder="例如：GitHub" required maxlength="30" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="link-url-input">网站 URL 地址 *</label>
+          <input type="text" class="form-input" id="link-url-input" placeholder="例如：https://github.com" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="link-icon-input">自定义图标（可选）</label>
+          <input type="text" class="form-input" id="link-icon-input" placeholder="留空自动获取图标，或输入 Emoji / 图片 URL" />
+          <div class="form-hint">💡 留空自动抓取 Favicon，失败则自动生成炫彩首字母徽章</div>
+          <div class="emoji-picker" id="link-emoji-picker">
+            <button type="button" class="emoji-chip">🌐</button>
+            <button type="button" class="emoji-chip">🔥</button>
+            <button type="button" class="emoji-chip">💎</button>
+            <button type="button" class="emoji-chip">🎵</button>
+            <button type="button" class="emoji-chip">📺</button>
+            <button type="button" class="emoji-chip">🧠</button>
+            <button type="button" class="emoji-chip">📦</button>
+            <button type="button" class="emoji-chip">📝</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close="link-modal">取消</button>
+          <button type="submit" class="btn btn-primary">保存网站</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已保存</div>
+
+  <script src="/bg-engine.js"></script>
+  <script>
+    const KEY_STORAGE = "nebula_admin_key";
+    const bgController = window.initNebulaBg("bg-canvas", "constellation");
+
+    let adminKey = localStorage.getItem(KEY_STORAGE) || sessionStorage.getItem(KEY_STORAGE) || "";
+    let config = { siteTitle: "NEBULA NAV", bgMode: "constellation", groups: [] };
+    let activeGroupId = null;
+    let dragState = null;
+
+    const loginView = document.getElementById("login-view");
+    const adminView = document.getElementById("admin-view");
+    const loginError = document.getElementById("login-error");
+    const syncBadge = document.getElementById("sync-badge");
+    const adminNavRoot = document.getElementById("admin-nav-root");
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeUrl(rawUrl) {
+      const trimmed = rawUrl.trim();
+      if (!trimmed || /^javascript:/i.test(trimmed)) return "";
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return "https://" + trimmed;
+    }
+
+    function getHostname(url) {
+      try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+    }
+
+    function genId(prefix) {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function getGradientColor(seed) {
+      const palettes = [
+        "linear-gradient(135deg, #00f2fe, #4facfe)",
+        "linear-gradient(135deg, #a855f7, #ec4899)",
+        "linear-gradient(135deg, #f97316, #ef4444)",
+        "linear-gradient(135deg, #10b981, #06b6d4)",
+        "linear-gradient(135deg, #6366f1, #a855f7)"
+      ];
+      let hash = 0;
+      for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+      return palettes[Math.abs(hash) % palettes.length];
+    }
+
+    /* ================= 1. 鉴权与云端同步 ================= */
+    async function verifyKey(key) {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "密钥校验失败");
+      }
+      return true;
+    }
+
+    async function loadCloudData() {
+      const res = await fetch("/api/data", { cache: "no-store" });
+      if (!res.ok) throw new Error("读取云端数据失败");
+      config = await res.json();
+      if (!Array.isArray(config.groups)) config.groups = [];
+      document.getElementById("site-title-input").value = config.siteTitle || "NEBULA NAV";
+      document.getElementById("bg-mode-select").value = config.bgMode || "constellation";
+      bgController.setMode(config.bgMode || "constellation");
+      if (config.groups.length > 0 && !activeGroupId) activeGroupId = config.groups[0].id;
+      render();
+    }
+
+    async function syncToCloud(successMsg = "已同步至云端") {
+      syncBadge.textContent = "⏳ 正在同步云端...";
+      syncBadge.classList.add("syncing");
+      try {
+        const res = await fetch("/api/data", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": adminKey
+          },
+          body: JSON.stringify(config)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          logout();
+          throw new Error("后台密钥已变更或失效，请重新登录");
+        }
+        if (!res.ok) throw new Error(data.error || "同步失败");
+
+        syncBadge.textContent = "✓ 已同步至 Cloudflare KV";
+        syncBadge.classList.remove("syncing");
+        showToast(successMsg);
+      } catch (err) {
+        syncBadge.textContent = "⚠ 同步失败";
+        syncBadge.classList.remove("syncing");
+        showToast(err.message || "保存失败");
+      }
+    }
+
+    function enterAdmin() {
+      loginView.style.display = "none";
+      adminView.classList.add("active");
+      loadCloudData().catch((err) => showToast(err.message));
+    }
+
+    function logout() {
+      adminKey = "";
+      localStorage.removeItem(KEY_STORAGE);
+      sessionStorage.removeItem(KEY_STORAGE);
+      adminView.classList.remove("active");
+      loginView.style.display = "flex";
+      document.getElementById("admin-key-input").value = "";
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.style.display = "none";
+      const btn = document.getElementById("login-submit-btn");
+      const key = document.getElementById("admin-key-input").value;
+      const remember = document.getElementById("remember-key").checked;
+
+      btn.disabled = true;
+      btn.textContent = "验证中...";
+      try {
+        await verifyKey(key);
+        adminKey = key;
+        if (remember) {
+          localStorage.setItem(KEY_STORAGE, key);
+          sessionStorage.removeItem(KEY_STORAGE);
+        } else {
+          sessionStorage.setItem(KEY_STORAGE, key);
+          localStorage.removeItem(KEY_STORAGE);
+        }
+        enterAdmin();
+      } catch (err) {
+        loginError.textContent = err.message;
+        loginError.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "验证并进入后台";
+      }
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", logout);
+
+    // 全局设置保存 & 背景实时预览
+    document.getElementById("bg-mode-select").addEventListener("change", (e) => {
+      bgController.setMode(e.target.value);
+    });
+
+    document.getElementById("btn-save-settings").addEventListener("click", () => {
+      config.siteTitle = document.getElementById("site-title-input").value.trim() || "NEBULA NAV";
+      config.bgMode = document.getElementById("bg-mode-select").value;
+      syncToCloud("全局设置已保存到云端");
+    });
+
+    /* ================= 2. 分组与网站渲染 ================= */
+    function createIconNode(link) {
+      const wrap = document.createElement("div");
+      wrap.className = "link-icon-wrap";
+      const fallbackAvatar = () => {
+        wrap.innerHTML = "";
+        const avatar = document.createElement("div");
+        avatar.className = "letter-avatar";
+        avatar.style.background = getGradientColor(link.title || link.url);
+        avatar.textContent = (link.title || "?").trim().charAt(0);
+        wrap.appendChild(avatar);
+      };
+
+      const iconVal = (link.icon || "").trim();
+      if (iconVal && (/^https?:\/\//i.test(iconVal) || /^data:image\//i.test(iconVal))) {
+        const img = document.createElement("img");
+        img.src = iconVal;
+        img.onerror = fallbackAvatar;
+        wrap.appendChild(img);
+      } else if (iconVal) {
+        wrap.textContent = iconVal;
+      } else {
+        let host = "", origin = "";
+        try { const u = new URL(link.url); host = u.hostname; origin = u.origin; } catch { fallbackAvatar(); return wrap; }
+        const img = document.createElement("img");
+        let step = 0;
+        const sources = [`https://favicon.im/${encodeURIComponent(host)}?larger=true`, `${origin}/favicon.ico`];
+        img.src = sources[0];
+        img.onerror = () => {
+          step++;
+          if (step < sources.length) img.src = sources[step];
+          else fallbackAvatar();
+        };
+        wrap.appendChild(img);
+      }
+      return wrap;
+    }
+
+    function render() {
+      const groups = config.groups || [];
+      adminNavRoot.innerHTML = "";
+
+      if (groups.length === 0) {
+        activeGroupId = null;
+        adminNavRoot.innerHTML = `
+          <div class="tab-panel">
+            <div class="empty-state">
+              <p style="margin-bottom:14px;">还没有任何分组，点击下方按钮新建第一个分组吧 ✨</p>
+              <button class="btn btn-primary" onclick="openGroupModal()">＋ 新建分组</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      let activeIndex = groups.findIndex((g) => g.id === activeGroupId);
+      if (activeIndex === -1) {
+        activeIndex = 0;
+        activeGroupId = groups[0].id;
+      }
+      const activeGroup = groups[activeIndex];
+
+      // 横向 Tab 栏
+      const tabsWrap = document.createElement("div");
+      tabsWrap.className = "tabs-bar-wrap";
+      const tabsBar = document.createElement("div");
+      tabsBar.className = "tabs-bar";
+
+      groups.forEach((group) => {
+        const tabBtn = document.createElement("button");
+        tabBtn.type = "button";
+        tabBtn.className = `tab-item${group.id === activeGroup.id ? " active" : ""}`;
+        tabBtn.innerHTML = `
+          <span>${escapeHtml(group.icon || "📁")}</span>
+          <span>${escapeHtml(group.name)}</span>
+          <span class="tab-count">${(group.links || []).length}</span>
+        `;
+        tabBtn.addEventListener("click", () => {
+          activeGroupId = group.id;
+          render();
+        });
+
+        // 拖到其他 Tab 上移动网站
+        tabBtn.addEventListener("dragover", (e) => {
+          if (!dragState || dragState.groupId === group.id) return;
+          e.preventDefault();
+          tabBtn.classList.add("drag-over");
+        });
+        tabBtn.addEventListener("dragleave", () => tabBtn.classList.remove("drag-over"));
+        tabBtn.addEventListener("drop", (e) => {
+          e.preventDefault();
+          tabBtn.classList.remove("drag-over");
+          if (!dragState || dragState.groupId === group.id) return;
+          const fromGroup = groups.find((g) => g.id === dragState.groupId);
+          if (!fromGroup) return;
+          const [moved] = fromGroup.links.splice(dragState.linkIndex, 1);
+          group.links.push(moved);
+          dragState = null;
+          render();
+          syncToCloud(`已移动至「${group.name}」`);
+        });
+
+        tabsBar.appendChild(tabBtn);
+      });
+
+      const addTabBtn = document.createElement("button");
+      addTabBtn.type = "button";
+      addTabBtn.className = "tab-add-btn";
+      addTabBtn.title = "新建分组";
+      addTabBtn.textContent = "＋";
+      addTabBtn.addEventListener("click", () => openGroupModal());
+
+      tabsWrap.appendChild(tabsBar);
+      tabsWrap.appendChild(addTabBtn);
+      adminNavRoot.appendChild(tabsWrap);
+
+      // 当前分组面板
+      const panel = document.createElement("section");
+      panel.className = "tab-panel";
+      panel.innerHTML = `
+        <div class="group-header">
+          <div class="group-title-wrap">
+            <div class="group-icon">${escapeHtml(activeGroup.icon || "📁")}</div>
+            <div class="group-title">${escapeHtml(activeGroup.name)}</div>
+            <span class="group-hint">· 可拖拽卡片排序，或拖到上方 Tab 跨组移动</span>
+          </div>
+          <div class="group-actions">
+            <button class="icon-btn primary" data-action="add-link">＋ 新建网站</button>
+            ${activeIndex > 0 ? `<button class="icon-btn" data-action="move-left" title="分组左移">← 左移</button>` : ""}
+            ${activeIndex < groups.length - 1 ? `<button class="icon-btn" data-action="move-right" title="分组右移">→ 右移</button>` : ""}
+            <button class="icon-btn" data-action="edit-group">✎ 编辑分组</button>
+            <button class="icon-btn del" data-action="del-group">🗑 删除分组</button>
+          </div>
+        </div>
+        <div class="links-grid"></div>
+      `;
+
+      panel.querySelector('[data-action="add-link"]').addEventListener("click", () => openLinkModal(activeGroup.id));
+      panel.querySelector('[data-action="edit-group"]').addEventListener("click", () => openGroupModal(activeGroup));
+      panel.querySelector('[data-action="del-group"]').addEventListener("click", () => deleteGroup(activeGroup.id));
+
+      const leftBtn = panel.querySelector('[data-action="move-left"]');
+      if (leftBtn) leftBtn.addEventListener("click", () => moveGroup(activeIndex, -1));
+      const rightBtn = panel.querySelector('[data-action="move-right"]');
+      if (rightBtn) rightBtn.addEventListener("click", () => moveGroup(activeIndex, 1));
+
+      const grid = panel.querySelector(".links-grid");
+
+      (activeGroup.links || []).forEach((link, linkIndex) => {
+        const card = document.createElement("div");
+        card.className = "link-card";
+        card.draggable = true;
+        card.appendChild(createIconNode(link));
+
+        const info = document.createElement("div");
+        info.className = "link-info";
+        info.innerHTML = `
+          <div class="link-title" title="${escapeHtml(link.title)}">${escapeHtml(link.title)}</div>
+          <div class="link-host" title="${escapeHtml(link.url)}">${escapeHtml(getHostname(link.url))}</div>
+        `;
+        card.appendChild(info);
+
+        const actions = document.createElement("div");
+        actions.className = "card-actions";
+        actions.innerHTML = `
+          <button type="button" class="mini-btn edit" title="编辑">✎</button>
+          <button type="button" class="mini-btn del" title="删除">✕</button>
+        `;
+        actions.querySelector(".edit").addEventListener("click", () => openLinkModal(activeGroup.id, link));
+        actions.querySelector(".del").addEventListener("click", () => deleteLink(activeGroup.id, link.id));
+        card.appendChild(actions);
+
+        card.addEventListener("dragstart", () => {
+          dragState = { groupId: activeGroup.id, linkIndex };
+          card.classList.add("dragging");
+        });
+        card.addEventListener("dragend", () => {
+          card.classList.remove("dragging");
+          document.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+          dragState = null;
+        });
+        card.addEventListener("dragover", (e) => {
+          if (!dragState) return;
+          e.preventDefault();
+          card.classList.add("drag-over");
+        });
+        card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+        card.addEventListener("drop", (e) => {
+          e.preventDefault();
+          card.classList.remove("drag-over");
+          if (!dragState || dragState.linkIndex === linkIndex) return;
+          const [moved] = activeGroup.links.splice(dragState.linkIndex, 1);
+          activeGroup.links.splice(linkIndex, 0, moved);
+          dragState = null;
+          render();
+          syncToCloud("排序已同步");
+        });
+
+        grid.appendChild(card);
+      });
+
+      const addCard = document.createElement("button");
+      addCard.type = "button";
+      addCard.className = "add-link-card";
+      addCard.innerHTML = "<span>＋</span><span>添加网站</span>";
+      addCard.addEventListener("click", () => openLinkModal(activeGroup.id));
+      grid.appendChild(addCard);
+
+      adminNavRoot.appendChild(panel);
+    }
+
+    /* ================= 3. 增删改与备份导入导出 ================= */
+    const groupModal = document.getElementById("group-modal");
+    const linkModal = document.getElementById("link-modal");
+
+    function openGroupModal(group = null) {
+      document.getElementById("group-modal-title").textContent = group ? "编辑分组" : "新建分组";
+      document.getElementById("group-id-input").value = group ? group.id : "";
+      document.getElementById("group-name-input").value = group ? group.name : "";
+      document.getElementById("group-icon-input").value = group ? group.icon : "🚀";
+      groupModal.classList.add("active");
+      setTimeout(() => document.getElementById("group-name-input").focus(), 60);
+    }
+
+    function openLinkModal(groupId, link = null) {
+      const groupSelect = document.getElementById("link-group-select");
+      groupSelect.innerHTML = config.groups
+        .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml((g.icon || "📁") + " " + g.name)}</option>`)
+        .join("");
+      groupSelect.value = groupId;
+
+      document.getElementById("link-modal-title").textContent = link ? "编辑网站" : "新建网站";
+      document.getElementById("link-origin-group-id").value = groupId;
+      document.getElementById("link-id-input").value = link ? link.id : "";
+      document.getElementById("link-title-input").value = link ? link.title : "";
+      document.getElementById("link-url-input").value = link ? link.url : "";
+      document.getElementById("link-icon-input").value = link ? (link.icon || "") : "";
+      linkModal.classList.add("active");
+      setTimeout(() => document.getElementById("link-title-input").focus(), 60);
+    }
+
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => document.getElementById(btn.dataset.close).classList.remove("active"));
+    });
+
+    [groupModal, linkModal].forEach((backdrop) => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) backdrop.classList.remove("active");
+      });
+    });
+
+    document.querySelectorAll("#group-emoji-picker .emoji-chip").forEach((chip) => {
+      chip.addEventListener("click", () => (document.getElementById("group-icon-input").value = chip.textContent));
+    });
+
+    document.querySelectorAll("#link-emoji-picker .emoji-chip").forEach((chip) => {
+      chip.addEventListener("click", () => (document.getElementById("link-icon-input").value = chip.textContent));
+    });
+
+    document.getElementById("btn-add-group").addEventListener("click", () => openGroupModal());
+
+    document.getElementById("group-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = document.getElementById("group-id-input").value;
+      const name = document.getElementById("group-name-input").value.trim();
+      const icon = document.getElementById("group-icon-input").value.trim() || "📁";
+      if (!name) return;
+
+      if (id) {
+        const target = config.groups.find((g) => g.id === id);
+        if (target) { target.name = name; target.icon = icon; }
+      } else {
+        const newId = genId("g");
+        config.groups.push({ id: newId, name, icon, links: [] });
+        activeGroupId = newId;
+      }
+
+      groupModal.classList.remove("active");
+      render();
+      syncToCloud(id ? "分组已更新" : "已新建分组");
+    });
+
+    document.getElementById("link-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const originGroupId = document.getElementById("link-origin-group-id").value;
+      const targetGroupId = document.getElementById("link-group-select").value;
+      const linkId = document.getElementById("link-id-input").value;
+      const title = document.getElementById("link-title-input").value.trim();
+      const url = normalizeUrl(document.getElementById("link-url-input").value);
+      const icon = document.getElementById("link-icon-input").value.trim();
+      if (!title || !url) return showToast("请输入有效的网站名称和地址");
+
+      const targetGroup = config.groups.find((g) => g.id === targetGroupId);
+      if (!targetGroup) return;
+
+      if (linkId) {
+        const originGroup = config.groups.find((g) => g.id === originGroupId);
+        if (originGroup && originGroupId !== targetGroupId) {
+          originGroup.links = originGroup.links.filter((l) => l.id !== linkId);
+          targetGroup.links.push({ id: linkId, title, url, icon });
+          activeGroupId = targetGroupId;
+        } else if (originGroup) {
+          const target = originGroup.links.find((l) => l.id === linkId);
+          if (target) { target.title = title; target.url = url; target.icon = icon; }
+        }
+      } else {
+        targetGroup.links.push({ id: genId("l"), title, url, icon });
+        activeGroupId = targetGroupId;
+      }
+
+      linkModal.classList.remove("active");
+      render();
+      syncToCloud(linkId ? "网站已更新" : "已添加网站");
+    });
+
+    function deleteGroup(groupId) {
+      const idx = config.groups.findIndex((g) => g.id === groupId);
+      if (idx === -1) return;
+      const group = config.groups[idx];
+      if (!confirm(`确定删除分组「${group.name}」及其下 ${group.links.length} 个网站吗？`)) return;
+      config.groups.splice(idx, 1);
+      activeGroupId = config.groups.length > 0 ? config.groups[Math.min(idx, config.groups.length - 1)].id : null;
+      render();
+      syncToCloud("分组已删除");
+    }
+
+    function moveGroup(index, delta) {
+      const targetIndex = index + delta;
+      if (targetIndex < 0 || targetIndex >= config.groups.length) return;
+      [config.groups[index], config.groups[targetIndex]] = [config.groups[targetIndex], config.groups[index]];
+      render();
+      syncToCloud("分组顺序已更新");
+    }
+
+    function deleteLink(groupId, linkId) {
+      const group = config.groups.find((g) => g.id === groupId);
+      if (!group) return;
+      group.links = group.links.filter((l) => l.id !== linkId);
+      render();
+      syncToCloud("网站已删除");
+    }
+
+    // 导出 / 导入（兼容旧版纯数组备份格式）
+    document.getElementById("btn-export").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nebula-nav-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("配置已导出");
+    });
+
+    const importFile = document.getElementById("import-file");
+    document.getElementById("btn-import").addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) {
+            config.groups = parsed;
+          } else if (parsed && Array.isArray(parsed.groups)) {
+            config = {
+              siteTitle: parsed.siteTitle || config.siteTitle,
+              bgMode: parsed.bgMode || config.bgMode,
+              groups: parsed.groups
+            };
+          } else {
+            throw new Error();
+          }
+          document.getElementById("site-title-input").value = config.siteTitle;
+          document.getElementById("bg-mode-select").value = config.bgMode;
+          bgController.setMode(config.bgMode);
+          activeGroupId = config.groups[0] ? config.groups[0].id : null;
+          render();
+          syncToCloud("配置导入并同步成功");
+        } catch {
+          showToast("配置文件格式不正确");
+        }
+      };
+      reader.readAsText(file);
+      importFile.value = "";
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        groupModal.classList.remove("active");
+        linkModal.classList.remove("active");
+      }
+    });
+
+    // 若已记住密钥，自动尝试校验进入后台
+    (async function autoLogin() {
+      if (!adminKey) return;
+      try {
+        await verifyKey(adminKey);
+        enterAdmin();
+      } catch {
+        logout();
+      }
+    })();
+  </script>
+</body>
+</html>

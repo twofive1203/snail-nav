@@ -1,0 +1,8 @@
+name = "nebula-nav"
+compatibility_date = "2024-09-23"
+pages_build_output_dir = "public"
+
+# 本地开发模拟 KV（线上部署时在 Cloudflare 控制台直接绑定即可）
+[[kv_namespaces]]
+binding = "NAV_KV"
+id = "placeholder_for_local_dev"

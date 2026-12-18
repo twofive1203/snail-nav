@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nebula Nav · 星云导航</title>
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --glass-bg: rgba(18, 25, 43, 0.56);
+      --glass-card: rgba(255, 255, 255, 0.06);
+      --glass-card-hover: rgba(255, 255, 255, 0.13);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --accent-1: #00f2fe;
+      --accent-2: #4facfe;
+      --accent-3: #a855f7;
+      --danger: #ff4d6d;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --shadow-glow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    .aurora-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #101b38 0%, #060913 75%);
+    }
+
+    .aurora-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.45;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+
+    .orb-1 { width: 520px; height: 520px; background: radial-gradient(circle, #4facfe, transparent 70%); top: -120px; left: -100px; }
+    .orb-2 { width: 580px; height: 580px; background: radial-gradient(circle, #a855f7, transparent 70%); bottom: -160px; right: -120px; animation-delay: -6s; animation-duration: 22s; }
+    .orb-3 { width: 420px; height: 420px; background: radial-gradient(circle, #00f2fe, transparent 70%); top: 40%; left: 45%; opacity: 0.22; animation-delay: -11s; animation-duration: 26s; }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(60px, -40px) scale(1.12); }
+      100% { transform: translate(-50px, 50px) scale(0.95); }
+    }
+
+    #bg-canvas { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 32px 24px 40px;
+      flex: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 顶部仅保留品牌标识，右侧极简留白 */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      user-select: none;
+    }
+
+    .hero { text-align: center; margin-bottom: 36px; }
+
+    .clock-time {
+      font-size: clamp(46px, 7vw, 72px);
+      font-weight: 700;
+      letter-spacing: 3px;
+      line-height: 1.1;
+      text-shadow: 0 0 28px rgba(0, 242, 254, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-date { margin-top: 8px; font-size: 14px; color: var(--text-sub); letter-spacing: 1px; }
+
+    .search-box {
+      max-width: 680px;
+      margin: 24px auto 0;
+      display: flex;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 50px;
+      padding: 6px 8px 6px 14px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: var(--shadow-glow);
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent-1);
+      box-shadow: 0 0 28px rgba(0, 242, 254, 0.25);
+    }
+
+    .engine-select {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border: none;
+      border-radius: 30px;
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+      margin-right: 10px;
+    }
+
+    .engine-select option { background: #0f172a; color: #fff; }
+
+    .search-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-size: 15px;
+      padding: 8px 6px;
+    }
+
+    .search-input::placeholder { color: #64748b; }
+
+    .search-btn {
+      background: linear-gradient(135deg, var(--accent-2), var(--accent-3));
+      border: none;
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 40px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, filter 0.2s;
+    }
+
+    .search-btn:hover { filter: brightness(1.12); transform: scale(1.03); }
+
+    /* 横向 Tab + 站内筛选 */
+    .nav-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 8px;
+      flex: 1;
+      min-width: 0;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 242, 254, 0.35) transparent;
+    }
+
+    .tabs-bar::-webkit-scrollbar { height: 5px; }
+    .tabs-bar::-webkit-scrollbar-thumb { background: rgba(0, 242, 254, 0.32); border-radius: 10px; }
+
+    .tab-item {
+      position: relative;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.5);
+      color: var(--text-sub);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .tab-item:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.24);
+      transform: translateY(-2px);
+    }
+
+    .tab-item.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.24), rgba(168, 85, 247, 0.32));
+      border-color: rgba(0, 242, 254, 0.65);
+      box-shadow: 0 6px 24px rgba(0, 242, 254, 0.2), inset 0 0 12px rgba(0, 242, 254, 0.12);
+    }
+
+    .tab-item.active::after {
+      content: "";
+      position: absolute;
+      left: 20%;
+      right: 20%;
+      bottom: -1px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
+      box-shadow: 0 0 10px var(--accent-1);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      opacity: 0.85;
+    }
+
+    .local-filter-box {
+      flex-shrink: 0;
+      width: 248px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      height: 42px;
+      margin-bottom: 4px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: all 0.25s ease;
+    }
+
+    .local-filter-box:focus-within,
+    .local-filter-box.has-value {
+      border-color: var(--accent-1);
+      box-shadow: 0 0 20px rgba(0, 242, 254, 0.22);
+      background: rgba(15, 23, 42, 0.78);
+    }
+
+    .local-filter-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-size: 13px;
+    }
+
+    .local-filter-input::placeholder { color: #64748b; }
+
+    .filter-kbd {
+      font-size: 10px;
+      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: monospace;
+      user-select: none;
+    }
+
+    .local-filter-box.has-value .filter-kbd { display: none; }
+
+    .filter-clear-btn {
+      display: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      font-size: 12px;
+      cursor: pointer;
+      place-items: center;
+    }
+
+    .local-filter-box.has-value .filter-clear-btn { display: grid; }
+    .filter-clear-btn:hover { background: var(--danger); color: #fff; }
+
+    /* 内容面板 */
+    .tab-panel {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px 28px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-glow);
+      animation: tabFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes tabFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .panel-title { font-size: 16px; font-weight: 600; }
+    .panel-hint { font-size: 12px; color: #64748b; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn:hover { border-color: var(--accent-1); background: rgba(0, 242, 254, 0.16); }
+
+    .links-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+      gap: 15px;
+    }
+
+    .link-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      background: var(--glass-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      text-decoration: none;
+      color: var(--text-main);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .link-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.12), rgba(168, 85, 247, 0.12));
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+    }
+
+    .link-card:hover {
+      transform: translateY(-4px);
+      background: var(--glass-card-hover);
+      border-color: rgba(0, 242, 254, 0.5);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32), 0 0 16px rgba(0, 242, 254, 0.15);
+    }
+
+    .link-card:hover::before { opacity: 1; }
+
+    .link-icon-wrap {
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .link-icon-wrap img { width: 26px; height: 26px; object-fit: contain; border-radius: 5px; }
+
+    .letter-avatar {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .link-info { min-width: 0; flex: 1; position: relative; z-index: 1; }
+    .link-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .link-host { font-size: 11px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+    .result-group-tag {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 10px;
+      color: #bae6fd;
+      background: rgba(0, 242, 254, 0.12);
+      border: 1px solid rgba(0, 242, 254, 0.25);
+      padding: 1px 6px;
+      border-radius: 6px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    mark.hl { background: rgba(0, 242, 254, 0.28); color: #fff; border-radius: 3px; padding: 0 2px; }
+
+    .empty-state { text-align: center; padding: 52px 20px; color: var(--text-sub); }
+
+    /* 底部极简后台入口 */
+    .footer {
+      text-align: center;
+      padding: 16px 20px 26px;
+      font-size: 12px;
+      color: rgba(148, 163, 184, 0.45);
+      position: relative;
+      z-index: 1;
+    }
+
+    .footer a {
+      color: rgba(148, 163, 184, 0.55);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .footer a:hover { color: var(--accent-1); }
+
+    @media (max-width: 768px) {
+      .nav-header-row { flex-direction: column; align-items: stretch; gap: 10px; }
+      .local-filter-box { width: 100%; margin-bottom: 0; }
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 20px 14px 36px; }
+      .links-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+      .tab-panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora-bg">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+    <div class="aurora-orb orb-3"></div>
+  </div>
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="container">
+    <header class="top-bar">
+      <div class="brand" id="site-brand">✦ NEBULA NAV</div>
+    </header>
+
+    <section class="hero">
+      <div class="clock-time" id="clock-time">00:00:00</div>
+      <div class="clock-date" id="clock-date">加载中...</div>
+
+      <form class="search-box" id="search-form">
+        <select class="engine-select" id="engine-select" aria-label="搜索引擎">
+          <option value="https://www.baidu.com/s?wd=">百度</option>
+          <option value="https://www.google.com/search?q=">Google</option>
+          <option value="https://www.bing.com/search?q=">Bing</option>
+          <option value="https://github.com/search?q=">GitHub</option>
+          <option value="https://search.bilibili.com/all?keyword=">B站</option>
+        </select>
+        <input type="text" class="search-input" id="search-input" placeholder="全网搜索，按 / 键快速聚焦..." autocomplete="off" />
+        <button type="submit" class="search-btn">搜索</button>
+      </form>
+    </section>
+
+    <main>
+      <div class="nav-header-row" id="nav-header-row" style="display:none;">
+        <div class="tabs-bar" id="tabs-bar-slot"></div>
+        <div class="local-filter-box" id="local-filter-box">
+          <span style="font-size:14px;opacity:.75;">🔍</span>
+          <input type="text" class="local-filter-input" id="local-filter-input" placeholder="站内快速筛选网站..." autocomplete="off" />
+          <span class="filter-kbd">Ctrl+K</span>
+          <button type="button" class="filter-clear-btn" id="filter-clear-btn" title="清空筛选 (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div id="panel-slot">
+        <div class="tab-panel"><div class="empty-state">正在同步星云导航数据...</div></div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <a href="/admin">⚙ 后台管理</a>
+  </footer>
+
+  <script src="/bg-engine.js"></script>
+  <script>
+    const ACTIVE_GROUP_KEY = "nebula_nav_active_group";
+    const ENGINE_KEY = "nebula_nav_engine";
+
+    let config = { siteTitle: "NEBULA NAV", bgMode: "constellation", groups: [] };
+    let activeGroupId = localStorage.getItem(ACTIVE_GROUP_KEY) || null;
+    let filterQuery = "";
+    let lastSearchMatches = [];
+
+    const bgController = window.initNebulaBg("bg-canvas", "constellation");
+
+    const navHeaderRow = document.getElementById("nav-header-row");
+    const tabsBarSlot = document.getElementById("tabs-bar-slot");
+    const panelSlot = document.getElementById("panel-slot");
+    const localFilterBox = document.getElementById("local-filter-box");
+    const localFilterInput = document.getElementById("local-filter-input");
+    const filterClearBtn = document.getElementById("filter-clear-btn");
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function highlightText(text, query) {
+      const q = (query || "").trim();
+      if (!q) return escapeHtml(text);
+      const regex = new RegExp(`(${escapeRegExp(q)})`, "gi");
+      return String(text)
+        .split(regex)
+        .map((part, idx) => (idx % 2 === 1 ? `<mark class="hl">${escapeHtml(part)}</mark>` : escapeHtml(part)))
+        .join("");
+    }
+
+    function getHostname(url) {
+      try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+    }
+
+    function getGradientColor(seed) {
+      const palettes = [
+        "linear-gradient(135deg, #00f2fe, #4facfe)",
+        "linear-gradient(135deg, #a855f7, #ec4899)",
+        "linear-gradient(135deg, #f97316, #ef4444)",
+        "linear-gradient(135deg, #10b981, #06b6d4)",
+        "linear-gradient(135deg, #6366f1, #a855f7)",
+        "linear-gradient(135deg, #f59e0b, #f43f5e)"
+      ];
+      let hash = 0;
+      for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+      return palettes[Math.abs(hash) % palettes.length];
+    }
+
+    function createIconNode(link) {
+      const wrap = document.createElement("div");
+      wrap.className = "link-icon-wrap";
+
+      const fallbackAvatar = () => {
+        wrap.innerHTML = "";
+        const avatar = document.createElement("div");
+        avatar.className = "letter-avatar";
+        avatar.style.background = getGradientColor(link.title || link.url);
+        avatar.textContent = (link.title || "?").trim().charAt(0);
+        wrap.appendChild(avatar);
+      };
+
+      const iconVal = (link.icon || "").trim();
+      if (iconVal && (/^https?:\/\//i.test(iconVal) || /^data:image\//i.test(iconVal))) {
+        const img = document.createElement("img");
+        img.src = iconVal;
+        img.alt = link.title;
+        img.onerror = fallbackAvatar;
+        wrap.appendChild(img);
+      } else if (iconVal) {
+        wrap.textContent = iconVal;
+      } else {
+        let host = "", origin = "";
+        try { const u = new URL(link.url); host = u.hostname; origin = u.origin; } catch { fallbackAvatar(); return wrap; }
+        const img = document.createElement("img");
+        img.alt = link.title;
+        let step = 0;
+        const sources = [`https://favicon.im/${encodeURIComponent(host)}?larger=true`, `${origin}/favicon.ico`];
+        img.src = sources[0];
+        img.onerror = () => {
+          step++;
+          if (step < sources.length) img.src = sources[step];
+          else fallbackAvatar();
+        };
+        wrap.appendChild(img);
+      }
+      return wrap;
+    }
+
+    function createLinkCard(group, link, { showGroupTag = false, query = "" } = {}) {
+      const card = document.createElement("a");
+      card.className = "link-card";
+      card.href = /^https?:\/\//i.test(link.url) ? link.url : "#";
+      card.target = "_blank";
+      card.rel = "noopener noreferrer";
+
+      card.appendChild(createIconNode(link));
+
+      const info = document.createElement("div");
+      info.className = "link-info";
+      info.innerHTML = `
+        <div class="link-title" title="${escapeHtml(link.title)}">${highlightText(link.title, query)}</div>
+        <div class="link-host">${highlightText(getHostname(link.url), query)}</div>
+        ${showGroupTag ? `<div class="result-group-tag">${escapeHtml(group.icon || "📁")} ${highlightText(group.name, query)}</div>` : ""}
+      `;
+      card.appendChild(info);
+      return card;
+    }
+
+    function setActiveGroup(id) {
+      activeGroupId = id;
+      if (id) localStorage.setItem(ACTIVE_GROUP_KEY, id);
+      else localStorage.removeItem(ACTIVE_GROUP_KEY);
+    }
+
+    function clearFilter(shouldRender = true) {
+      filterQuery = "";
+      localFilterInput.value = "";
+      localFilterBox.classList.remove("has-value");
+      lastSearchMatches = [];
+      if (shouldRender) render();
+    }
+
+    function render() {
+      const groups = config.groups || [];
+      tabsBarSlot.innerHTML = "";
+      panelSlot.innerHTML = "";
+
+      if (groups.length === 0) {
+        navHeaderRow.style.display = "none";
+        panelSlot.innerHTML = `
+          <div class="tab-panel">
+            <div class="empty-state">
+              <p style="margin-bottom:14px;">当前尚未配置导航分组，请前往后台管理添加 ✨</p>
+              <a href="/admin" class="btn" style="text-decoration:none;">前往后台管理</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      navHeaderRow.style.display = "flex";
+
+      let activeIndex = groups.findIndex((g) => g.id === activeGroupId);
+      if (activeIndex === -1) {
+        activeIndex = 0;
+        setActiveGroup(groups[0].id);
+      }
+      const activeGroup = groups[activeIndex];
+      const isFiltering = filterQuery.length > 0;
+
+      // 渲染横向 Tab
+      groups.forEach((group) => {
+        const isActive = !isFiltering && group.id === activeGroup.id;
+        const tabBtn = document.createElement("button");
+        tabBtn.type = "button";
+        tabBtn.className = `tab-item${isActive ? " active" : ""}`;
+        tabBtn.innerHTML = `
+          <span>${escapeHtml(group.icon || "📁")}</span>
+          <span>${escapeHtml(group.name)}</span>
+          <span class="tab-count">${(group.links || []).length}</span>
+        `;
+        tabBtn.addEventListener("click", () => {
+          if (isFiltering) clearFilter(false);
+          setActiveGroup(group.id);
+          render();
+        });
+        tabsBarSlot.appendChild(tabBtn);
+      });
+
+      if (!isFiltering) {
+        requestAnimationFrame(() => {
+          const activeEl = tabsBarSlot.querySelector(".tab-item.active");
+          if (activeEl) activeEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+        });
+      }
+
+      // 站内筛选模式
+      if (isFiltering) {
+        const kw = filterQuery.toLowerCase();
+        const matches = [];
+        groups.forEach((group) => {
+          const groupHit = (group.name || "").toLowerCase().includes(kw);
+          (group.links || []).forEach((link) => {
+            if (groupHit || (link.title || "").toLowerCase().includes(kw) || (link.url || "").toLowerCase().includes(kw)) {
+              matches.push({ group, link });
+            }
+          });
+        });
+        lastSearchMatches = matches;
+
+        const panel = document.createElement("section");
+        panel.className = "tab-panel";
+        panel.innerHTML = `
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <div class="panel-title">🔍 站内筛选结果</div>
+              <span class="tab-count">${matches.length} 项匹配</span>
+              ${matches.length > 0 ? `<span class="panel-hint">· 按 Enter 直达首项</span>` : ""}
+            </div>
+            <button type="button" class="btn" id="btn-reset-filter">✕ 返回当前分组</button>
+          </div>
+          <div id="filter-results-body"></div>
+        `;
+        panel.querySelector("#btn-reset-filter").addEventListener("click", () => clearFilter(true));
+        const body = panel.querySelector("#filter-results-body");
+
+        if (matches.length === 0) {
+          body.innerHTML = `
+            <div class="empty-state">
+              <p style="margin-bottom:16px;">站内收藏中没有找到包含「<strong>${escapeHtml(filterQuery)}</strong>」的网站</p>
+              <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn" id="btn-fallback-web">🌐 全网搜索「${escapeHtml(filterQuery)}」</button>
+                <button type="button" class="btn" id="btn-clear-empty">清空筛选</button>
+              </div>
+            </div>
+          `;
+          body.querySelector("#btn-fallback-web").addEventListener("click", () => {
+            window.open(engineSelect.value + encodeURIComponent(filterQuery), "_blank", "noopener,noreferrer");
+          });
+          body.querySelector("#btn-clear-empty").addEventListener("click", () => clearFilter(true));
+        } else {
+          const grid = document.createElement("div");
+          grid.className = "links-grid";
+          matches.forEach(({ group, link }) => {
+            grid.appendChild(createLinkCard(group, link, { showGroupTag: true, query: filterQuery }));
+          });
+          body.appendChild(grid);
+        }
+
+        panelSlot.appendChild(panel);
+        return;
+      }
+
+      // 正常 Tab 内容面板
+      lastSearchMatches = [];
+      const panel = document.createElement("section");
+      panel.className = "tab-panel";
+
+      const links = activeGroup.links || [];
+      if (links.length === 0) {
+        panel.innerHTML = `<div class="empty-state">该分组下还没有添加网站</div>`;
+      } else {
+        const grid = document.createElement("div");
+        grid.className = "links-grid";
+        links.forEach((link) => grid.appendChild(createLinkCard(activeGroup, link)));
+        panel.appendChild(grid);
+      }
+
+      panelSlot.appendChild(panel);
+    }
+
+    // 滚轮横向滚动 Tab 栏
+    tabsBarSlot.addEventListener("wheel", (e) => {
+      if (tabsBarSlot.scrollWidth > tabsBarSlot.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        tabsBarSlot.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // 站内筛选事件
+    localFilterInput.addEventListener("input", () => {
+      filterQuery = localFilterInput.value.trim();
+      localFilterBox.classList.toggle("has-value", filterQuery.length > 0);
+      render();
+    });
+
+    localFilterInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && filterQuery && lastSearchMatches.length > 0) {
+        e.preventDefault();
+        window.open(lastSearchMatches[0].link.url, "_blank", "noopener,noreferrer");
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        clearFilter(true);
+        localFilterInput.blur();
+      }
+    });
+
+    filterClearBtn.addEventListener("click", () => {
+      clearFilter(true);
+      localFilterInput.focus();
+    });
+
+    // 时钟与搜索引擎
+    function updateClock() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      document.getElementById("clock-time").textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+      document.getElementById("clock-date").textContent = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${weekdays[now.getDay()]}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    const engineSelect = document.getElementById("engine-select");
+    const savedEngine = localStorage.getItem(ENGINE_KEY);
+    if (savedEngine) engineSelect.value = savedEngine;
+    engineSelect.addEventListener("change", () => localStorage.setItem(ENGINE_KEY, engineSelect.value));
+
+    document.getElementById("search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = document.getElementById("search-input").value.trim();
+      if (!q) return;
+      window.open(engineSelect.value + encodeURIComponent(q), "_blank", "noopener,noreferrer");
+    });
+
+    // 快捷键
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        localFilterInput.focus();
+        localFilterInput.select();
+        return;
+      }
+      const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+      if (e.key === "Escape" && filterQuery) {
+        clearFilter(true);
+      } else if (!isTyping && e.key === "/") {
+        e.preventDefault();
+        document.getElementById("search-input").focus();
+      } else if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (config.groups[idx]) {
+          clearFilter(false);
+          setActiveGroup(config.groups[idx].id);
+          render();
+        }
+      }
+    });
+
+    // 从 Cloudflare API 加载数据
+    async function bootstrap() {
+      try {
+        const res = await fetch("/api/data", { cache: "no-store" });
+        if (!res.ok) throw new Error("API Error");
+        const data = await res.json();
+        config = data;
+        const title = config.siteTitle || "NEBULA NAV";
+        document.getElementById("site-brand").textContent = `✦ ${title}`;
+        document.title = `${title} · 星云导航`;
+        bgController.setMode(config.bgMode || "constellation");
+        render();
+      } catch (err) {
+        panelSlot.innerHTML = `<div class="tab-panel"><div class="empty-state">加载云端数据失败，请检查 Cloudflare Pages Functions 与 KV 绑定状态。</div></div>`;
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
