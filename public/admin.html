@@ -303,6 +303,39 @@
     .group-icon { font-size: 20px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: rgba(255, 255, 255, 0.08); }
     .group-title { font-size: 18px; font-weight: 600; }
     .group-hint { font-size: 12px; color: #64748b; }
+    .vis-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      background: rgba(168, 85, 247, 0.16);
+      color: #e9d5ff;
+    }
+    .vis-badge.public {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+    }
+    .visibility-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vis-btn {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-sub);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .vis-btn.active[data-visibility="public"] {
+      color: #ecfdf5;
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.18);
+    }
+    .vis-btn.active[data-visibility="private"] {
+      color: #f5f3ff;
+      border-color: rgba(168, 85, 247, 0.6);
+      background: rgba(168, 85, 247, 0.22);
+    }
     .group-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .icon-btn {
@@ -586,6 +619,15 @@
             <button type="button" class="emoji-chip">🌟</button>
           </div>
         </div>
+        <div class="form-group">
+          <label class="form-label">前台可见性</label>
+          <input type="hidden" id="group-visibility-input" value="public" />
+          <div class="visibility-switch" id="group-visibility-switch">
+            <button type="button" class="vis-btn active" data-visibility="public">公开</button>
+            <button type="button" class="vis-btn" data-visibility="private">私密 · 需密钥</button>
+          </div>
+          <div class="form-hint">公开分组任何人可见。私密分组不会下发名称和链接，前台输入后台密钥后才显示。</div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn" data-close="group-modal">取消</button>
           <button type="submit" class="btn btn-primary">保存分组</button>
@@ -717,10 +759,19 @@
     }
 
     async function loadCloudData() {
-      const res = await fetch("/api/data", { cache: "no-store" });
+      const headers = {};
+      if (adminKey) headers["X-Admin-Key"] = adminKey;
+      const res = await fetch("/api/data", { cache: "no-store", headers });
+      if (res.status === 401) {
+        logout();
+        throw new Error("后台密钥已变更或失效，请重新登录");
+      }
       if (!res.ok) throw new Error("读取云端数据失败");
       config = await res.json();
       if (!Array.isArray(config.groups)) config.groups = [];
+      config.groups.forEach((group) => {
+        group.visibility = group.visibility === "private" ? "private" : "public";
+      });
       document.getElementById("site-title-input").value = config.siteTitle || "SNAIL NAV";
       document.getElementById("bg-mode-select").value = config.bgMode || "constellation";
       bgController.setMode(config.bgMode || "constellation");
@@ -886,9 +937,11 @@
         const tabBtn = document.createElement("button");
         tabBtn.type = "button";
         tabBtn.className = `tab-item${group.id === activeGroup.id ? " active" : ""}`;
+        const isPrivate = group.visibility === "private";
         tabBtn.innerHTML = `
           <span>${escapeHtml(group.icon || "📁")}</span>
           <span>${escapeHtml(group.name)}</span>
+          ${isPrivate ? `<span title="私密分组">🔒</span>` : ""}
           <span class="tab-count">${(group.links || []).length}</span>
         `;
         tabBtn.addEventListener("click", () => {
@@ -938,9 +991,11 @@
           <div class="group-title-wrap">
             <div class="group-icon">${escapeHtml(activeGroup.icon || "📁")}</div>
             <div class="group-title">${escapeHtml(activeGroup.name)}</div>
+            <span class="vis-badge ${activeGroup.visibility === "private" ? "" : "public"}">${activeGroup.visibility === "private" ? "🔒 私密" : "公开"}</span>
             <span class="group-hint">· 可拖拽卡片排序，或拖到上方 Tab 跨组移动</span>
           </div>
           <div class="group-actions">
+            <button class="icon-btn" data-action="toggle-visibility">${activeGroup.visibility === "private" ? "🔓 改为公开" : "🔒 设为私密"}</button>
             <button class="icon-btn primary" data-action="add-link">＋ 新建网站</button>
             ${activeIndex > 0 ? `<button class="icon-btn" data-action="move-left" title="分组左移">← 左移</button>` : ""}
             ${activeIndex < groups.length - 1 ? `<button class="icon-btn" data-action="move-right" title="分组右移">→ 右移</button>` : ""}
@@ -952,6 +1007,11 @@
       `;
 
       panel.querySelector('[data-action="add-link"]').addEventListener("click", () => openLinkModal(activeGroup.id));
+      panel.querySelector('[data-action="toggle-visibility"]').addEventListener("click", () => {
+        activeGroup.visibility = activeGroup.visibility === "private" ? "public" : "private";
+        render();
+        syncToCloud(activeGroup.visibility === "private" ? "已设为私密，前台需密钥才能查看" : "已改为公开");
+      });
       panel.querySelector('[data-action="edit-group"]').addEventListener("click", () => openGroupModal(activeGroup));
       panel.querySelector('[data-action="del-group"]').addEventListener("click", () => deleteGroup(activeGroup.id));
 
@@ -1034,6 +1094,7 @@
       document.getElementById("group-id-input").value = group ? group.id : "";
       document.getElementById("group-name-input").value = group ? group.name : "";
       document.getElementById("group-icon-input").value = group ? group.icon : "🚀";
+      setGroupVisibility(group && group.visibility === "private" ? "private" : "public");
       groupModal.classList.add("active");
       setTimeout(() => document.getElementById("group-name-input").focus(), 60);
     }
@@ -1075,19 +1136,32 @@
 
     document.getElementById("btn-add-group").addEventListener("click", () => openGroupModal());
 
+    function setGroupVisibility(value) {
+      const visibility = value === "private" ? "private" : "public";
+      document.getElementById("group-visibility-input").value = visibility;
+      document.querySelectorAll("#group-visibility-switch .vis-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.visibility === visibility);
+      });
+    }
+
+    document.querySelectorAll("#group-visibility-switch .vis-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setGroupVisibility(btn.dataset.visibility));
+    });
+
     document.getElementById("group-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const id = document.getElementById("group-id-input").value;
       const name = document.getElementById("group-name-input").value.trim();
       const icon = document.getElementById("group-icon-input").value.trim() || "📁";
+      const visibility = document.getElementById("group-visibility-input").value === "private" ? "private" : "public";
       if (!name) return;
 
       if (id) {
         const target = config.groups.find((g) => g.id === id);
-        if (target) { target.name = name; target.icon = icon; }
+        if (target) { target.name = name; target.icon = icon; target.visibility = visibility; }
       } else {
         const newId = genId("g");
-        config.groups.push({ id: newId, name, icon, links: [] });
+        config.groups.push({ id: newId, name, icon, visibility, links: [] });
         activeGroupId = newId;
       }
 

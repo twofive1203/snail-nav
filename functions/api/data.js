@@ -8,6 +8,7 @@ const DEFAULT_CONFIG = {
       id: "g_common",
       name: "常用直达",
       icon: "🚀",
+      visibility: "public",
       links: [
         { id: "l_1", title: "GitHub", url: "https://github.com", icon: "" },
         { id: "l_2", title: "哔哩哔哩", url: "https://www.bilibili.com", icon: "" },
@@ -20,6 +21,7 @@ const DEFAULT_CONFIG = {
       id: "g_ai",
       name: "AI & 开发",
       icon: "🤖",
+      visibility: "public",
       links: [
         { id: "l_6", title: "ChatGPT", url: "https://chatgpt.com", icon: "✨" },
         { id: "l_7", title: "DeepSeek", url: "https://chat.deepseek.com", icon: "🐋" },
@@ -31,6 +33,7 @@ const DEFAULT_CONFIG = {
       id: "g_tools",
       name: "效率工具",
       icon: "🛠️",
+      visibility: "public",
       links: [
         { id: "l_10", title: "语雀", url: "https://www.yuque.com", icon: "" },
         { id: "l_11", title: "Notion", url: "https://www.notion.so", icon: "" },
@@ -52,28 +55,70 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-// 公开读取导航配置
+function isPrivateGroup(group) {
+  return !!(group && group.visibility === "private");
+}
+
+// 未标记的旧分组保持公开，避免升级后前台突然变空。
+function normalizeGroups(groups) {
+  if (!Array.isArray(groups)) return [];
+  return groups.map((group) => ({
+    ...group,
+    visibility: isPrivateGroup(group) ? "private" : "public"
+  }));
+}
+
+function authorize(request, env) {
+  if (!env.ADMIN_KEY) return false;
+  const inputKey = request.headers.get("X-Admin-Key") || "";
+  if (!inputKey) return false;
+  return timingSafeEqual(inputKey, env.ADMIN_KEY);
+}
+
+function json(data, status = 200) {
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Vary": "X-Admin-Key"
+    }
+  });
+}
+
+// 公开读取：私密分组的名称和链接都不下发，只告知数量。
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
 
   try {
-    if (!env.NAV_KV) {
-      return Response.json(DEFAULT_CONFIG, {
-        headers: { "Cache-Control": "no-store" }
-      });
+    let data = DEFAULT_CONFIG;
+    if (env.NAV_KV) {
+      const stored = await env.NAV_KV.get(KV_KEY, "json");
+      if (stored && Array.isArray(stored.groups)) data = stored;
     }
 
-    const stored = await env.NAV_KV.get(KV_KEY, "json");
-    const data = stored && Array.isArray(stored.groups) ? stored : DEFAULT_CONFIG;
+    const groups = normalizeGroups(data.groups);
+    const privateCount = groups.filter(isPrivateGroup).length;
+    const keySent = !!(request.headers.get("X-Admin-Key") || "");
 
-    return Response.json(data, {
-      headers: { "Cache-Control": "no-store" }
+    if (keySent && !env.ADMIN_KEY) {
+      return json({ error: "服务端未配置 ADMIN_KEY 环境变量" }, 500);
+    }
+    if (keySent && !authorize(request, env)) {
+      return json({ error: "后台密钥错误" }, 401);
+    }
+
+    const unlocked = keySent && authorize(request, env);
+    const visibleGroups = unlocked ? groups : groups.filter((group) => !isPrivateGroup(group));
+
+    return json({
+      siteTitle: data.siteTitle || DEFAULT_CONFIG.siteTitle,
+      bgMode: data.bgMode || DEFAULT_CONFIG.bgMode,
+      unlocked,
+      privateCount,
+      groups: visibleGroups
     });
   } catch (err) {
-    return Response.json(
-      { error: "读取云端数据失败", detail: err.message },
-      { status: 500 }
-    );
+    return json({ error: "读取云端数据失败", detail: err.message }, 500);
   }
 }
 
@@ -82,36 +127,36 @@ export async function onRequestPut(context) {
   const { request, env } = context;
 
   if (!env.ADMIN_KEY) {
-    return Response.json({ error: "服务端未配置 ADMIN_KEY 环境变量" }, { status: 500 });
+    return json({ error: "服务端未配置 ADMIN_KEY 环境变量" }, 500);
   }
   if (!env.NAV_KV) {
-    return Response.json(
+    return json(
       { error: "服务端未绑定 NAV_KV 命名空间，请在 Cloudflare 后台绑定 KV" },
-      { status: 500 }
+      500
     );
   }
 
   const inputKey = request.headers.get("X-Admin-Key") || "";
   if (!timingSafeEqual(inputKey, env.ADMIN_KEY)) {
-    return Response.json({ error: "未授权或后台密钥已失效，请重新登录" }, { status: 401 });
+    return json({ error: "未授权或后台密钥已失效，请重新登录" }, 401);
   }
 
   try {
     const body = await request.json();
     if (!body || !Array.isArray(body.groups)) {
-      return Response.json({ error: "数据结构不合法，缺少 groups 数组" }, { status: 400 });
+      return json({ error: "数据结构不合法，缺少 groups 数组" }, 400);
     }
 
     const validModes = ["constellation", "warp", "matrix"];
     const sanitized = {
       siteTitle: String(body.siteTitle || "SNAIL NAV").trim().slice(0, 32) || "SNAIL NAV",
       bgMode: validModes.includes(body.bgMode) ? body.bgMode : "constellation",
-      groups: body.groups
+      groups: normalizeGroups(body.groups)
     };
 
     await env.NAV_KV.put(KV_KEY, JSON.stringify(sanitized));
-    return Response.json({ ok: true, data: sanitized });
+    return json({ ok: true, data: sanitized });
   } catch (err) {
-    return Response.json({ error: "保存失败", detail: err.message }, { status: 400 });
+    return json({ error: "保存失败", detail: err.message }, 400);
   }
 }

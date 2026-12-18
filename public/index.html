@@ -237,6 +237,9 @@
       box-shadow: 0 0 10px var(--accent-1);
     }
 
+    .tab-item.private { border-color: rgba(168, 85, 247, 0.4); }
+    .tab-lock-btn { border-style: dashed; color: #ddd6fe; }
+
     .tab-count {
       font-size: 11px;
       padding: 1px 7px;
@@ -449,6 +452,59 @@
 
     .empty-state { text-align: center; padding: 52px 20px; color: var(--text-sub); }
 
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .modal-title { font-size: 18px; font-weight: 600; }
+    .modal-close { background: transparent; border: none; color: var(--text-sub); font-size: 22px; cursor: pointer; }
+    .form-hint { font-size: 12px; color: var(--text-sub); margin-bottom: 14px; line-height: 1.6; }
+    .form-input {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--accent-1); box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.15); }
+    .remember-row { display: flex; align-items: center; gap: 6px; margin: 12px 0 16px; font-size: 13px; color: var(--text-sub); cursor: pointer; }
+    .unlock-error {
+      display: none;
+      background: rgba(255, 77, 109, 0.16);
+      border: 1px solid rgba(255, 77, 109, 0.45);
+      color: #fda4af;
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; }
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.28), rgba(168, 85, 247, 0.35));
+      border-color: rgba(0, 242, 254, 0.5);
+    }
+
     /* 底部极简后台入口 */
     .footer {
       text-align: center;
@@ -530,13 +586,36 @@
     <a href="/admin">⚙ 后台管理</a>
   </footer>
 
+  <div class="modal-backdrop" id="unlock-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">解锁私密分组</div>
+        <button class="modal-close" id="unlock-close" type="button">&times;</button>
+      </div>
+      <p class="form-hint">私密分组需要后台密钥。验证通过后才会加载这些分组；勾选记住后，与后台登录共用本机状态。</p>
+      <form id="unlock-form">
+        <div class="unlock-error" id="unlock-error"></div>
+        <input type="password" class="form-input" id="unlock-key-input" placeholder="输入后台管理密钥" autocomplete="current-password" required />
+        <label class="remember-row"><input type="checkbox" id="unlock-remember" checked /> 本设备记住</label>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="unlock-cancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="unlock-submit">验证并解锁</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="/bg-engine.js"></script>
   <script>
     const ACTIVE_GROUP_KEY = "nebula_nav_active_group";
     const ENGINE_KEY = "nebula_nav_engine";
+    const KEY_STORAGE = "nebula_admin_key";
 
     let config = { siteTitle: "SNAIL NAV", bgMode: "constellation", groups: [] };
     let activeGroupId = localStorage.getItem(ACTIVE_GROUP_KEY) || null;
+    let adminKey = localStorage.getItem(KEY_STORAGE) || sessionStorage.getItem(KEY_STORAGE) || "";
+    let unlocked = false;
+    let privateCount = 0;
     let filterQuery = "";
     let lastSearchMatches = [];
 
@@ -656,6 +735,31 @@
       else localStorage.removeItem(ACTIVE_GROUP_KEY);
     }
 
+    function openUnlockModal() {
+      document.getElementById("unlock-error").style.display = "none";
+      document.getElementById("unlock-modal").classList.add("active");
+      setTimeout(() => document.getElementById("unlock-key-input").focus(), 60);
+    }
+
+    function closeUnlockModal() {
+      document.getElementById("unlock-modal").classList.remove("active");
+    }
+
+    function appendAccessButton() {
+      if (privateCount <= 0) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab-item tab-lock-btn";
+      if (unlocked) {
+        btn.innerHTML = `<span>🔓</span><span>锁定私密</span>`;
+        btn.addEventListener("click", lockPrivate);
+      } else {
+        btn.innerHTML = `<span>🔒</span><span>解锁 ${privateCount} 个私密分组</span>`;
+        btn.addEventListener("click", openUnlockModal);
+      }
+      tabsBarSlot.appendChild(btn);
+    }
+
     function clearFilter(shouldRender = true) {
       filterQuery = "";
       localFilterInput.value = "";
@@ -670,6 +774,20 @@
       panelSlot.innerHTML = "";
 
       if (groups.length === 0) {
+        if (!unlocked && privateCount > 0) {
+          navHeaderRow.style.display = "flex";
+          appendAccessButton();
+          panelSlot.innerHTML = `
+            <div class="tab-panel">
+              <div class="empty-state">
+                <p style="margin-bottom:14px;">有 ${privateCount} 个私密分组，验证后台密钥后才能查看。</p>
+                <button type="button" class="btn" id="btn-empty-unlock">🔒 输入密钥解锁</button>
+              </div>
+            </div>
+          `;
+          panelSlot.querySelector("#btn-empty-unlock").addEventListener("click", openUnlockModal);
+          return;
+        }
         navHeaderRow.style.display = "none";
         panelSlot.innerHTML = `
           <div class="tab-panel">
@@ -695,12 +813,14 @@
       // 渲染横向 Tab
       groups.forEach((group) => {
         const isActive = !isFiltering && group.id === activeGroup.id;
+        const isPrivate = group.visibility === "private";
         const tabBtn = document.createElement("button");
         tabBtn.type = "button";
-        tabBtn.className = `tab-item${isActive ? " active" : ""}`;
+        tabBtn.className = `tab-item${isActive ? " active" : ""}${isPrivate ? " private" : ""}`;
         tabBtn.innerHTML = `
           <span>${escapeHtml(group.icon || "📁")}</span>
           <span>${escapeHtml(group.name)}</span>
+          ${isPrivate ? `<span title="私密分组">🔒</span>` : ""}
           <span class="tab-count">${(group.links || []).length}</span>
         `;
         tabBtn.addEventListener("click", () => {
@@ -710,6 +830,7 @@
         });
         tabsBarSlot.appendChild(tabBtn);
       });
+      appendAccessButton();
 
       if (!isFiltering) {
         requestAnimationFrame(() => {
@@ -871,18 +992,105 @@
       }
     });
 
-    // 从 Cloudflare API 加载数据
+    function applyConfig(data) {
+      config = {
+        siteTitle: data.siteTitle || "SNAIL NAV",
+        bgMode: data.bgMode || "constellation",
+        groups: Array.isArray(data.groups) ? data.groups : []
+      };
+      unlocked = !!data.unlocked;
+      privateCount = Number(data.privateCount) || 0;
+      const title = config.siteTitle;
+      document.getElementById("site-brand").textContent = `✦ ${title}`;
+      document.title = `${title} · 蜗牛导航`;
+      bgController.setMode(config.bgMode);
+      if (activeGroupId && !config.groups.some((group) => group.id === activeGroupId)) {
+        activeGroupId = config.groups[0] ? config.groups[0].id : null;
+      }
+      render();
+    }
+
+    async function fetchConfig(key) {
+      const headers = {};
+      if (key) headers["X-Admin-Key"] = key;
+      const res = await fetch("/api/data", { cache: "no-store", headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || "读取失败");
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function clearStoredKey() {
+      adminKey = "";
+      localStorage.removeItem(KEY_STORAGE);
+      sessionStorage.removeItem(KEY_STORAGE);
+    }
+
+    async function lockPrivate() {
+      if (!confirm("锁定后需要重新输入密钥才能查看私密分组，本机保存的后台登录也会一并清除。")) return;
+      clearStoredKey();
+      try {
+        applyConfig(await fetchConfig(""));
+      } catch {
+        config.groups = (config.groups || []).filter((group) => group.visibility !== "private");
+        unlocked = false;
+        render();
+      }
+    }
+
+    document.getElementById("unlock-close").addEventListener("click", closeUnlockModal);
+    document.getElementById("unlock-cancel").addEventListener("click", closeUnlockModal);
+    document.getElementById("unlock-modal").addEventListener("click", (e) => {
+      if (e.target.id === "unlock-modal") closeUnlockModal();
+    });
+
+    document.getElementById("unlock-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById("unlock-error");
+      const btn = document.getElementById("unlock-submit");
+      const key = document.getElementById("unlock-key-input").value;
+      const remember = document.getElementById("unlock-remember").checked;
+      errorEl.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "验证中...";
+      try {
+        const data = await fetchConfig(key);
+        adminKey = key;
+        if (remember) {
+          localStorage.setItem(KEY_STORAGE, key);
+          sessionStorage.removeItem(KEY_STORAGE);
+        } else {
+          sessionStorage.setItem(KEY_STORAGE, key);
+          localStorage.removeItem(KEY_STORAGE);
+        }
+        applyConfig(data);
+        closeUnlockModal();
+        document.getElementById("unlock-key-input").value = "";
+      } catch (err) {
+        errorEl.textContent = err.status === 401 ? "后台密钥错误" : (err.message || "解锁失败");
+        errorEl.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "验证并解锁";
+      }
+    });
+
+    // 从 Cloudflare API 加载数据；已记住的后台密钥会自动带上，用来解开私密分组。
     async function bootstrap() {
       try {
-        const res = await fetch("/api/data", { cache: "no-store" });
-        if (!res.ok) throw new Error("API Error");
-        const data = await res.json();
-        config = data;
-        const title = config.siteTitle || "SNAIL NAV";
-        document.getElementById("site-brand").textContent = `✦ ${title}`;
-        document.title = `${title} · 蜗牛导航`;
-        bgController.setMode(config.bgMode || "constellation");
-        render();
+        if (adminKey) {
+          try {
+            applyConfig(await fetchConfig(adminKey));
+            return;
+          } catch (err) {
+            if (err.status !== 401) throw err;
+            clearStoredKey();
+          }
+        }
+        applyConfig(await fetchConfig(""));
       } catch (err) {
         panelSlot.innerHTML = `<div class="tab-panel"><div class="empty-state">加载云端数据失败，请检查 Cloudflare Pages Functions 与 KV 绑定状态。</div></div>`;
       }
