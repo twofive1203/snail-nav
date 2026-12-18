@@ -2,7 +2,7 @@ name = "nebula-nav"
 compatibility_date = "2024-09-23"
 pages_build_output_dir = "public"
 
-# 本地开发模拟 KV（线上部署时在 Cloudflare 控制台直接绑定即可）
+# 线上 KV。wrangler pages dev 默认仍写本地状态，不会改这片远程数据。
 [[kv_namespaces]]
 binding = "NAV_KV"
-id = "placeholder_for_local_dev"
+id = "c9bd9f1ac0d64399bd4650d7ff9b250c"
