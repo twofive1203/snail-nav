@@ -1,8 +1,15 @@
 const KV_KEY = "nebula_nav_config_v1";
 
+const DEFAULT_WIDGETS = {
+  weatherEnabled: true,
+  calendarEnabled: true,
+  defaultCity: "北京"
+};
+
 const DEFAULT_CONFIG = {
   siteTitle: "SNAIL NAV",
   bgMode: "constellation",
+  widgets: { ...DEFAULT_WIDGETS },
   groups: [
     {
       id: "g_common",
@@ -68,6 +75,18 @@ function normalizeGroups(groups) {
   }));
 }
 
+function normalizeWidgets(widgets) {
+  const src = widgets && typeof widgets === "object" ? widgets : {};
+  const city = typeof src.defaultCity === "string"
+    ? src.defaultCity.trim().slice(0, 32)
+    : DEFAULT_WIDGETS.defaultCity;
+  return {
+    weatherEnabled: src.weatherEnabled === undefined ? DEFAULT_WIDGETS.weatherEnabled : !!src.weatherEnabled,
+    calendarEnabled: src.calendarEnabled === undefined ? DEFAULT_WIDGETS.calendarEnabled : !!src.calendarEnabled,
+    defaultCity: city
+  };
+}
+
 function authorize(request, env) {
   if (!env.ADMIN_KEY) return false;
   const inputKey = request.headers.get("X-Admin-Key") || "";
@@ -109,12 +128,16 @@ export async function onRequestGet(context) {
 
     const unlocked = keySent && authorize(request, env);
     const visibleGroups = unlocked ? groups : groups.filter((group) => !isPrivateGroup(group));
+    const widgets = unlocked
+      ? normalizeWidgets(data.widgets)
+      : { weatherEnabled: false, calendarEnabled: false, defaultCity: "" };
 
     return json({
       siteTitle: data.siteTitle || DEFAULT_CONFIG.siteTitle,
       bgMode: data.bgMode || DEFAULT_CONFIG.bgMode,
       unlocked,
       privateCount,
+      widgets,
       groups: visibleGroups
     });
   } catch (err) {
@@ -151,6 +174,7 @@ export async function onRequestPut(context) {
     const sanitized = {
       siteTitle: String(body.siteTitle || "SNAIL NAV").trim().slice(0, 32) || "SNAIL NAV",
       bgMode: validModes.includes(body.bgMode) ? body.bgMode : "constellation",
+      widgets: normalizeWidgets(body.widgets),
       groups: normalizeGroups(body.groups)
     };
 

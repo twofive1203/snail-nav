@@ -93,7 +93,7 @@
       user-select: none;
     }
 
-    .hero { text-align: center; margin-bottom: 36px; }
+    .hero { text-align: center; margin-bottom: 32px; }
 
     .clock-time {
       font-size: clamp(46px, 7vw, 72px);
@@ -105,6 +105,418 @@
     }
 
     .clock-date { margin-top: 8px; font-size: 14px; color: var(--text-sub); letter-spacing: 1px; }
+
+    /* 顶部 Bento 融合仪表盘（仅登录后按配置显示） */
+    .bento-dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+      gap: 16px;
+      text-align: left;
+      animation: tabFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bento-dashboard.single {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .bento-card {
+      position: relative;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      padding: 18px 22px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-glow);
+      transition: border-color 0.25s ease;
+    }
+
+    .bento-card:hover { border-color: rgba(255, 255, 255, 0.2); }
+
+    .bento-left-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .bento-left-card.compact-clock {
+      justify-content: center;
+      text-align: center;
+      padding: 26px 22px;
+    }
+
+    .bento-clock-time {
+      font-size: clamp(34px, 4.4vw, 48px);
+      font-weight: 700;
+      letter-spacing: 2px;
+      line-height: 1.08;
+      text-shadow: 0 0 24px rgba(0, 242, 254, 0.32);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bento-left-card.compact-clock .bento-clock-time {
+      font-size: clamp(44px, 5.6vw, 60px);
+    }
+
+    .bento-clock-date {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--text-sub);
+      letter-spacing: 0.6px;
+    }
+
+    .bento-clock-lunar {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bento-left-card.compact-clock .bento-clock-lunar { justify-content: center; }
+
+    .bento-fest-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: #e0faff;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.22), rgba(168, 85, 247, 0.3));
+      border: 1px solid rgba(0, 242, 254, 0.45);
+    }
+
+    .weather-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin-bottom: 12px;
+    }
+
+    .weather-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 92px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+
+    .weather-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .weather-now {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .weather-icon { font-size: 32px; line-height: 1; }
+
+    .weather-temp {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(135deg, #ffffff, #bae6fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .weather-desc-col { display: flex; flex-direction: column; gap: 2px; }
+    .weather-desc-text { font-size: 13px; font-weight: 600; color: var(--text-main); }
+    .weather-hl { font-size: 11px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+
+    .weather-actions { display: flex; align-items: center; gap: 6px; }
+
+    .weather-city-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .weather-city-btn:hover {
+      border-color: rgba(0, 242, 254, 0.55);
+      background: rgba(0, 242, 254, 0.14);
+    }
+
+    .weather-caret { opacity: 0.7; font-size: 10px; }
+
+    .bento-icon-btn,
+    .bento-mini-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .bento-icon-btn { width: 28px; font-size: 14px; }
+    .bento-mini-btn { padding: 0 9px; }
+    .bento-mini-btn.muted { opacity: 0.5; }
+    .bento-icon-btn:hover,
+    .bento-mini-btn:hover {
+      border-color: rgba(0, 242, 254, 0.55);
+      background: rgba(0, 242, 254, 0.16);
+      opacity: 1;
+    }
+
+    .weather-metrics {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .weather-forecast-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .forecast-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .forecast-day { font-size: 11px; color: var(--text-sub); }
+    .forecast-icon { font-size: 18px; line-height: 1.2; }
+    .forecast-range { font-size: 11px; color: var(--text-main); font-weight: 500; }
+
+    .weather-city-picker {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      z-index: 20;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(11, 18, 34, 0.96);
+      border: 1px solid rgba(0, 242, 254, 0.35);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .city-picker-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .city-picker-input {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .city-picker-input:focus { border-color: var(--accent-1); }
+
+    .city-picker-results {
+      margin-top: 8px;
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .city-picker-hint {
+      font-size: 12px;
+      color: var(--text-sub);
+      padding: 8px 4px;
+      text-align: center;
+    }
+
+    .city-picker-hint.error { color: #fda4af; }
+
+    .city-result-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-main);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+
+    .city-result-item:hover {
+      background: rgba(0, 242, 254, 0.14);
+      border-color: rgba(0, 242, 254, 0.4);
+    }
+
+    .city-result-name { font-weight: 600; }
+    .city-result-sub { font-size: 11px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 日历卡片 */
+    .bento-calendar-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cal-ym { font-size: 15px; font-weight: 600; letter-spacing: 0.4px; }
+
+    .cal-ganzhi {
+      font-size: 11px;
+      color: #cbd5e1;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .cal-nav { display: flex; align-items: center; gap: 5px; }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    .cal-weekdays .weekend { color: #c4b5fd; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 3px;
+    }
+
+    .cal-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 35px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      padding: 1px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cal-cell:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .cal-cell.weekend .cal-solar { color: #ddd6fe; }
+    .cal-cell.other-month { opacity: 0.34; }
+
+    .cal-solar { font-size: 12px; font-weight: 600; line-height: 1.15; }
+    .cal-lunar {
+      font-size: 9.5px;
+      line-height: 1.15;
+      color: var(--text-sub);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cal-cell.is-lunar-first .cal-lunar { color: #7dd3fc; }
+    .cal-cell.is-festival .cal-lunar { color: #67e8f9; font-weight: 600; }
+
+    .cal-cell.is-selected {
+      background: rgba(0, 242, 254, 0.12);
+      border-color: rgba(0, 242, 254, 0.55);
+    }
+
+    .cal-cell.is-today {
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.34), rgba(168, 85, 247, 0.42));
+      border-color: rgba(0, 242, 254, 0.78);
+      box-shadow: 0 0 14px rgba(0, 242, 254, 0.25);
+    }
+
+    .cal-cell.is-today .cal-solar,
+    .cal-cell.is-today .cal-lunar { color: #ffffff; }
+
+    .cal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+
+    .cal-selected-info {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .search-box {
       max-width: 680px;
@@ -515,13 +927,25 @@
       z-index: 1;
     }
 
-    .footer a {
+    .footer a,
+    .footer-action {
       color: rgba(148, 163, 184, 0.55);
       text-decoration: none;
+      background: transparent;
+      border: none;
+      font-size: 12px;
+      cursor: pointer;
       transition: color 0.2s;
     }
 
-    .footer a:hover { color: var(--accent-1); }
+    .footer a:hover,
+    .footer-action:hover { color: var(--accent-1); }
+
+    .footer-sep { margin: 0 8px; opacity: 0.4; }
+
+    @media (max-width: 860px) {
+      .bento-dashboard { grid-template-columns: 1fr; }
+    }
 
     @media (max-width: 768px) {
       .nav-header-row { flex-direction: column; align-items: stretch; gap: 10px; }
@@ -532,6 +956,7 @@
       .container { padding: 20px 14px 36px; }
       .links-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
       .tab-panel { padding: 16px; }
+      .bento-card { padding: 16px; }
     }
   </style>
 </head>
@@ -549,8 +974,12 @@
     </header>
 
     <section class="hero">
-      <div class="clock-time" id="clock-time">00:00:00</div>
-      <div class="clock-date" id="clock-date">加载中...</div>
+      <div class="hero-classic" id="hero-classic">
+        <div class="clock-time" id="clock-time">00:00:00</div>
+        <div class="clock-date" id="clock-date">加载中...</div>
+      </div>
+
+      <div class="bento-dashboard" id="bento-slot" style="display:none;"></div>
 
       <form class="search-box" id="search-form">
         <select class="engine-select" id="engine-select" aria-label="搜索引擎">
@@ -584,6 +1013,10 @@
 
   <footer class="footer">
     <a href="/admin">⚙ 后台管理</a>
+    <span id="footer-logout-wrap" style="display:none;">
+      <span class="footer-sep">·</span>
+      <button type="button" class="footer-action" id="btn-footer-logout">🔓 退出登录</button>
+    </span>
   </footer>
 
   <div class="modal-backdrop" id="unlock-modal">
@@ -606,12 +1039,18 @@
   </div>
 
   <script src="/bg-engine.js"></script>
+  <script src="/widgets.js"></script>
   <script>
     const ACTIVE_GROUP_KEY = "nebula_nav_active_group";
     const ENGINE_KEY = "nebula_nav_engine";
     const KEY_STORAGE = "nebula_admin_key";
 
-    let config = { siteTitle: "SNAIL NAV", bgMode: "constellation", groups: [] };
+    let config = {
+      siteTitle: "SNAIL NAV",
+      bgMode: "constellation",
+      widgets: { weatherEnabled: false, calendarEnabled: false, defaultCity: "" },
+      groups: []
+    };
     let activeGroupId = localStorage.getItem(ACTIVE_GROUP_KEY) || null;
     let adminKey = localStorage.getItem(KEY_STORAGE) || sessionStorage.getItem(KEY_STORAGE) || "";
     let unlocked = false;
@@ -620,6 +1059,13 @@
     let lastSearchMatches = [];
 
     const bgController = window.initNebulaBg("bg-canvas", "constellation");
+    const navWidgets = window.createNavWidgets({
+      bentoSlot: document.getElementById("bento-slot"),
+      heroClassicEl: document.getElementById("hero-classic"),
+      classicTimeEl: document.getElementById("clock-time"),
+      classicDateEl: document.getElementById("clock-date"),
+      getAdminKey: () => adminKey
+    });
 
     const navHeaderRow = document.getElementById("nav-header-row");
     const tabsBarSlot = document.getElementById("tabs-bar-slot");
@@ -945,17 +1391,7 @@
       localFilterInput.focus();
     });
 
-    // 时钟与搜索引擎
-    function updateClock() {
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      document.getElementById("clock-time").textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-      const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-      document.getElementById("clock-date").textContent = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${weekdays[now.getDay()]}`;
-    }
-    updateClock();
-    setInterval(updateClock, 1000);
-
+    // 搜索引擎
     const engineSelect = document.getElementById("engine-select");
     const savedEngine = localStorage.getItem(ENGINE_KEY);
     if (savedEngine) engineSelect.value = savedEngine;
@@ -977,7 +1413,9 @@
         return;
       }
       const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
-      if (e.key === "Escape" && filterQuery) {
+      if (e.key === "Escape" && navWidgets.isCityPickerOpen()) {
+        navWidgets.closeCityPicker();
+      } else if (e.key === "Escape" && filterQuery) {
         clearFilter(true);
       } else if (!isTyping && e.key === "/") {
         e.preventDefault();
@@ -996,6 +1434,13 @@
       config = {
         siteTitle: data.siteTitle || "SNAIL NAV",
         bgMode: data.bgMode || "constellation",
+        widgets: data.widgets && typeof data.widgets === "object"
+          ? {
+              weatherEnabled: !!data.widgets.weatherEnabled,
+              calendarEnabled: !!data.widgets.calendarEnabled,
+              defaultCity: data.widgets.defaultCity || ""
+            }
+          : { weatherEnabled: false, calendarEnabled: false, defaultCity: "" },
         groups: Array.isArray(data.groups) ? data.groups : []
       };
       unlocked = !!data.unlocked;
@@ -1004,6 +1449,11 @@
       document.getElementById("site-brand").textContent = `✦ ${title}`;
       document.title = `${title} · 蜗牛导航`;
       bgController.setMode(config.bgMode);
+      navWidgets.sync({ unlocked, widgets: config.widgets });
+      const footerLogoutWrap = document.getElementById("footer-logout-wrap");
+      if (footerLogoutWrap) {
+        footerLogoutWrap.style.display = unlocked && privateCount === 0 ? "inline" : "none";
+      }
       if (activeGroupId && !config.groups.some((group) => group.id === activeGroupId)) {
         activeGroupId = config.groups[0] ? config.groups[0].id : null;
       }
@@ -1030,16 +1480,25 @@
     }
 
     async function lockPrivate() {
-      if (!confirm("锁定后需要重新输入密钥才能查看私密分组，本机保存的后台登录也会一并清除。")) return;
+      const msg = privateCount > 0
+        ? "锁定后需要重新输入密钥才能查看私密分组与顶部卡片，本机保存的后台登录也会一并清除。"
+        : "退出登录后将隐藏天气与日历卡片，本机保存的后台登录也会一并清除。";
+      if (!confirm(msg)) return;
       clearStoredKey();
       try {
         applyConfig(await fetchConfig(""));
       } catch {
         config.groups = (config.groups || []).filter((group) => group.visibility !== "private");
+        config.widgets = { weatherEnabled: false, calendarEnabled: false, defaultCity: "" };
         unlocked = false;
+        navWidgets.sync({ unlocked: false, widgets: config.widgets });
+        const footerLogoutWrap = document.getElementById("footer-logout-wrap");
+        if (footerLogoutWrap) footerLogoutWrap.style.display = "none";
         render();
       }
     }
+
+    document.getElementById("btn-footer-logout").addEventListener("click", lockPrivate);
 
     document.getElementById("unlock-close").addEventListener("click", closeUnlockModal);
     document.getElementById("unlock-cancel").addEventListener("click", closeUnlockModal);
