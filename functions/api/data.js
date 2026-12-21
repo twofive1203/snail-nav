@@ -170,7 +170,7 @@ export async function onRequestPut(context) {
       return json({ error: "数据结构不合法，缺少 groups 数组" }, 400);
     }
 
-    const validModes = ["constellation", "warp", "matrix"];
+    const validModes = ["constellation", "warp", "matrix", "static"];
     const sanitized = {
       siteTitle: String(body.siteTitle || "SNAIL NAV").trim().slice(0, 32) || "SNAIL NAV",
       bgMode: validModes.includes(body.bgMode) ? body.bgMode : "constellation",

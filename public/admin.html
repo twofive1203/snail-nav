@@ -42,9 +42,9 @@
       background: radial-gradient(circle at 50% 0%, #101b38 0%, #060913 75%);
     }
 
-    .aurora-orb { position: absolute; border-radius: 50%; filter: blur(110px); opacity: 0.42; pointer-events: none; }
-    .orb-1 { width: 480px; height: 480px; background: radial-gradient(circle, #4facfe, transparent 70%); top: -120px; left: -100px; }
-    .orb-2 { width: 520px; height: 520px; background: radial-gradient(circle, #a855f7, transparent 70%); bottom: -160px; right: -120px; }
+    .aurora-orb { position: absolute; border-radius: 50%; pointer-events: none; }
+    .orb-1 { width: 720px; height: 720px; background: radial-gradient(circle, rgba(79, 172, 254, 0.25) 0%, rgba(79, 172, 254, 0.1) 36%, transparent 72%); top: -240px; left: -200px; }
+    .orb-2 { width: 780px; height: 780px; background: radial-gradient(circle, rgba(168, 85, 247, 0.23) 0%, rgba(168, 85, 247, 0.09) 36%, transparent 72%); bottom: -280px; right: -220px; }
     #bg-canvas { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 
     /* ========== 登录门禁 ========== */
@@ -613,6 +613,7 @@
           <option value="constellation">🌌 星际连线（极光 + 鼠标交互粒子）</option>
           <option value="warp">✨ 曲速星空（3D 太空跃迁）</option>
           <option value="matrix">🟢 赛博矩阵（霓虹代码雨）</option>
+          <option value="static">🌙 纯静态极光（零动画最低功耗）</option>
         </select>
       </div>
       <div class="setting-item">

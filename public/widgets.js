@@ -280,6 +280,13 @@
     let viewMonth = todayInit.getMonth();
     let selectedDate = new Date(todayInit.getFullYear(), todayInit.getMonth(), todayInit.getDate());
     let lastRenderedDayKey = dateKey(todayInit);
+    let lastRenderedTimeStr = "";
+    let lastRenderedLunarDayKey = "";
+    let clockTimer = null;
+
+    let bentoTimeEl = null;
+    let bentoDateEl = null;
+    let bentoLunarEl = null;
 
     function getActiveFlags() {
       const showWeather = !!(unlocked && widgetConfig.weatherEnabled);
@@ -314,29 +321,41 @@
       return { timeStr, dateStr, lunar };
     }
 
-    function updateClocks() {
+    function updateClocks(force = false) {
       const now = new Date();
-      const { timeStr, dateStr, lunar } = buildClockParts(now);
+      const { showCalendar, active } = getActiveFlags();
+      const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const curDayKey = dateKey(now);
+      const needDateUpdate = force || curDayKey !== lastRenderedLunarDayKey;
 
-      if (classicTimeEl) classicTimeEl.textContent = timeStr;
-      if (classicDateEl) classicDateEl.textContent = dateStr;
-
-      const bentoTimeEl = bentoSlot.querySelector("#bento-clock-time");
-      if (bentoTimeEl) bentoTimeEl.textContent = timeStr;
-      const bentoDateEl = bentoSlot.querySelector("#bento-clock-date");
-      if (bentoDateEl) bentoDateEl.textContent = dateStr;
-      const bentoLunarEl = bentoSlot.querySelector("#bento-clock-lunar");
-      if (bentoLunarEl) {
-        bentoLunarEl.innerHTML = lunar.fullText
-          ? `${escapeHtml(lunar.fullText)}${lunar.festival ? `<span class="bento-fest-pill">${escapeHtml(lunar.festival)}</span>` : ""}`
-          : "";
+      if (active) {
+        if (bentoTimeEl && (force || timeStr !== lastRenderedTimeStr)) {
+          bentoTimeEl.textContent = timeStr;
+        }
+        if (needDateUpdate) {
+          const { dateStr, lunar } = buildClockParts(now);
+          if (bentoDateEl) bentoDateEl.textContent = dateStr;
+          if (bentoLunarEl) {
+            bentoLunarEl.innerHTML = lunar.fullText
+              ? `${escapeHtml(lunar.fullText)}${lunar.festival ? `<span class="bento-fest-pill">${escapeHtml(lunar.festival)}</span>` : ""}`
+              : "";
+          }
+        }
+      } else {
+        if (classicTimeEl && (force || timeStr !== lastRenderedTimeStr)) {
+          classicTimeEl.textContent = timeStr;
+        }
+        if (needDateUpdate && classicDateEl) {
+          classicDateEl.textContent = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${WEEKDAYS_FULL[now.getDay()]}`;
+        }
       }
 
+      lastRenderedTimeStr = timeStr;
+      if (needDateUpdate) lastRenderedLunarDayKey = curDayKey;
+
       // 跨午夜自动刷新日历高亮
-      const curDayKey = dateKey(now);
       if (curDayKey !== lastRenderedDayKey) {
         lastRenderedDayKey = curDayKey;
-        const { showCalendar } = getActiveFlags();
         if (showCalendar) renderCalendarCard();
       }
     }
@@ -752,11 +771,14 @@
 
       if (!active) {
         cityPickerOpen = false;
+        bentoTimeEl = null;
+        bentoDateEl = null;
+        bentoLunarEl = null;
         bentoSlot.style.display = "none";
         bentoSlot.className = "bento-dashboard";
         bentoSlot.innerHTML = "";
         if (heroClassicEl) heroClassicEl.style.display = "";
-        updateClocks();
+        updateClocks(true);
         return;
       }
 
@@ -780,6 +802,12 @@
         </div>
         ${showCalendar ? `<div class="bento-card bento-calendar-card" id="bento-calendar-card"></div>` : ""}
       `;
+
+      bentoTimeEl = bentoSlot.querySelector("#bento-clock-time");
+      bentoDateEl = bentoSlot.querySelector("#bento-clock-date");
+      bentoLunarEl = bentoSlot.querySelector("#bento-clock-lunar");
+      lastRenderedTimeStr = timeStr;
+      lastRenderedLunarDayKey = dateKey(now);
 
       if (showWeather) {
         renderWeatherSection();
@@ -812,9 +840,24 @@
       renderShell();
     }
 
-    // 统一驱动时钟（每秒更新一次）
-    updateClocks();
-    setInterval(updateClocks, 1000);
+    function syncClockTimer() {
+      if (document.hidden) {
+        if (clockTimer) {
+          clearInterval(clockTimer);
+          clockTimer = null;
+        }
+        return;
+      }
+      updateClocks(false);
+      if (!clockTimer) {
+        clockTimer = setInterval(() => updateClocks(false), 1000);
+      }
+    }
+
+    // 统一驱动时钟（页面隐藏时自动暂停，切回时立即刷新）
+    updateClocks(true);
+    syncClockTimer();
+    document.addEventListener("visibilitychange", syncClockTimer);
 
     return {
       sync,
