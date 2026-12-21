@@ -199,12 +199,16 @@
       box-shadow: var(--shadow-glow);
       margin-bottom: 22px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
-      align-items: end;
+      align-items: start;
     }
 
-    .setting-item label {
+    .setting-item-full {
+      grid-column: 1 / -1;
+    }
+
+    .setting-item > label {
       display: block;
       font-size: 12px;
       color: var(--text-sub);
@@ -218,22 +222,21 @@
     }
 
     .toggle-pill {
-      flex: 1;
-      min-width: 112px;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      height: 41px;
-      padding: 0 12px;
+      height: 40px;
+      padding: 0 14px;
       border-radius: 12px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05);
       color: var(--text-main);
       font-size: 13px;
+      line-height: 1;
+      white-space: nowrap;
       cursor: pointer;
       user-select: none;
       transition: all 0.2s;
-      margin-bottom: 0 !important;
     }
 
     .toggle-pill:hover {
@@ -241,14 +244,29 @@
       background: rgba(255, 255, 255, 0.09);
     }
 
+    .toggle-pill:has(input:checked) {
+      border-color: rgba(0, 242, 254, 0.42);
+      background: rgba(0, 242, 254, 0.1);
+      color: #fff;
+    }
+
     .toggle-pill input {
       accent-color: var(--accent-1);
       width: 15px;
       height: 15px;
+      margin: 0;
+      flex-shrink: 0;
       cursor: pointer;
     }
 
-    .setting-actions { display: flex; gap: 10px; flex-wrap: wrap; grid-column: 1 / -1; }
+    .setting-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      grid-column: 1 / -1;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
 
     /* Tab 栏 */
     .tabs-bar-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -619,6 +637,10 @@
         </select>
       </div>
       <div class="setting-item">
+        <label for="widget-city-input">天气默认城市（留空自动定位）</label>
+        <input type="text" class="form-input" id="widget-city-input" maxlength="32" placeholder="例如：北京、上海（留空按 IP 自动定位）" />
+      </div>
+      <div class="setting-item setting-item-full">
         <label>首页顶部卡片（仅登录后显示）</label>
         <div class="setting-switches">
           <label class="toggle-pill"><input type="checkbox" id="widget-weather-toggle" checked /> ⛅ 天气卡片</label>
@@ -627,10 +649,6 @@
           <label class="toggle-pill"><input type="checkbox" id="widget-todo-toggle" checked /> 📝 待办便签</label>
           <label class="toggle-pill"><input type="checkbox" id="widget-pomodoro-toggle" checked /> 🍅 番茄钟</label>
         </div>
-      </div>
-      <div class="setting-item">
-        <label for="widget-city-input">天气默认城市（留空自动定位）</label>
-        <input type="text" class="form-input" id="widget-city-input" maxlength="32" placeholder="例如：北京、上海（留空按 IP 自动定位）" />
       </div>
       <div class="setting-actions">
         <button type="button" class="btn btn-primary" id="btn-save-settings">💾 保存全局设置</button>
