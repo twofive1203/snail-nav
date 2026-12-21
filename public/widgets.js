@@ -1,7 +1,16 @@
 (function (global) {
   const CITY_STORAGE_KEY = "nebula_weather_city_v1";
   const WEATHER_CACHE_KEY = "nebula_weather_cache_v1";
+  const WIDGETS_STATE_KEY = "nebula_widgets_state_cache_v1";
+  const POMODORO_STATS_KEY = "nebula_pomodoro_stats_v1";
   const CACHE_TTL_MS = 15 * 60 * 1000;
+  const NOTE_SAVE_DEBOUNCE_MS = 600;
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const POMO_MODES = {
+    focus: { label: "专注", defaultMinutes: 25 },
+    short: { label: "短休", defaultMinutes: 5 },
+    long: { label: "长休", defaultMinutes: 15 }
+  };
 
   const WEEKDAYS_FULL = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
   const WEEKDAYS_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -262,13 +271,165 @@
     }
   }
 
+  function makeId(prefix) {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  function parseIsoDate(str) {
+    if (typeof str !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+    const [y, m, d] = str.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+
+  function diffDays(fromDate, toDate) {
+    const a = Date.UTC(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+    const b = Date.UTC(toDate.getFullYear(), toDate.getMonth(), toDate.getDate());
+    return Math.round((b - a) / MS_PER_DAY);
+  }
+
+  function resolveCountdownDate(dateStr, repeat, today) {
+    const base = parseIsoDate(dateStr);
+    if (!base) return null;
+    if (repeat !== "yearly") return base;
+    const m = base.getMonth();
+    const d = base.getDate();
+    const buildInYear = (year) => {
+      const candidate = new Date(year, m, d);
+      // 2月29日在平年顺延回2月28日
+      if (m === 1 && d === 29 && candidate.getMonth() !== 1) {
+        return new Date(year, 1, 28);
+      }
+      return candidate;
+    };
+    let next = buildInYear(today.getFullYear());
+    if (diffDays(today, next) < 0) {
+      next = buildInYear(today.getFullYear() + 1);
+    }
+    return next;
+  }
+
+  function getUpcomingFestivals(today, limit = 5) {
+    const results = [];
+    const seen = new Set();
+    const base = startOfDay(today);
+    for (let i = 0; i <= 366; i++) {
+      const cur = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      const info = getLunarInfo(cur);
+      if (info.festival && !seen.has(info.festival)) {
+        seen.add(info.festival);
+        results.push({
+          id: `fest_${info.festival}`,
+          title: info.festival,
+          date: dateKey(cur),
+          targetDate: cur,
+          daysLeft: i,
+          isFestival: true,
+          repeat: "yearly"
+        });
+        if (results.length >= limit) break;
+      }
+    }
+    return results;
+  }
+
+  function readLocalWidgetsState() {
+    try {
+      const raw = localStorage.getItem(WIDGETS_STATE_KEY);
+      if (!raw) return { todos: [], note: "", countdowns: [], updatedAt: 0 };
+      const parsed = JSON.parse(raw);
+      return {
+        todos: Array.isArray(parsed.todos) ? parsed.todos : [],
+        note: typeof parsed.note === "string" ? parsed.note : "",
+        countdowns: Array.isArray(parsed.countdowns) ? parsed.countdowns : [],
+        updatedAt: Number(parsed.updatedAt) || 0
+      };
+    } catch {
+      return { todos: [], note: "", countdowns: [], updatedAt: 0 };
+    }
+  }
+
+  function writeLocalWidgetsState(state) {
+    try {
+      localStorage.setItem(WIDGETS_STATE_KEY, JSON.stringify(state));
+    } catch {
+      // 忽略存储限制
+    }
+  }
+
+  function readPomodoroStats(todayKey) {
+    try {
+      const raw = localStorage.getItem(POMODORO_STATS_KEY);
+      if (!raw) return { dayKey: todayKey, count: 0 };
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.dayKey === todayKey) {
+        return { dayKey: todayKey, count: Math.max(0, Number(parsed.count) || 0) };
+      }
+    } catch {
+      // 忽略损坏缓存
+    }
+    return { dayKey: todayKey, count: 0 };
+  }
+
+  function writePomodoroStats(stats) {
+    try {
+      localStorage.setItem(POMODORO_STATS_KEY, JSON.stringify(stats));
+    } catch {
+      // 忽略存储限制
+    }
+  }
+
+  function playChime() {
+    try {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.14 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.6);
+      });
+    } catch {
+      // 忽略音频限制
+    }
+  }
+
+  function formatMmSs(totalSeconds) {
+    const s = Math.max(0, Math.ceil(totalSeconds));
+    const mm = Math.floor(s / 60);
+    const ss = s % 60;
+    return `${pad(mm)}:${pad(ss)}`;
+  }
+
   function createNavWidgets(options) {
     const { bentoSlot, heroClassicEl, classicTimeEl, classicDateEl, getAdminKey } = options;
 
     let unlocked = false;
-    let widgetConfig = { weatherEnabled: false, calendarEnabled: false, defaultCity: "" };
+    let widgetConfig = {
+      weatherEnabled: false,
+      calendarEnabled: false,
+      countdownEnabled: false,
+      todoEnabled: false,
+      pomodoroEnabled: false,
+      defaultCity: ""
+    };
     let weatherState = { status: "idle", data: null, error: "" };
-    let openPopover = null; // null | "weather" | "calendar"
+    let openPopover = null; // null | "weather" | "calendar" | "countdown" | "todo" | "pomodoro"
     let cityPickerOpen = false;
     let citySearchResults = [];
     let citySearching = false;
@@ -276,11 +437,31 @@
     let citySearchTimer = null;
     let weatherRequestSeq = 0;
 
+    // 个人组件云同步状态（待办 / 便签 / 自定义倒计时）
+    let widgetsState = readLocalWidgetsState();
+    let syncStatus = "idle"; // idle | loading | saving | synced | local | error
+    let stateSaveTimer = null;
+    let stateLoadedForKey = "";
+    let todoActiveTab = "todo"; // todo | note
+    let countdownFormOpen = false;
+    let cachedFestivalsDayKey = "";
+    let cachedFestivals = [];
+
+    // 番茄钟状态（纯前端）
     const todayInit = new Date();
+    const todayKeyInit = dateKey(todayInit);
+    let pomoMode = "focus"; // focus | short | long
+    let pomoCustomMinutes = { focus: 25, short: 5, long: 15 };
+    let pomoRunning = false;
+    let pomoRemainingSec = 25 * 60;
+    let pomoEndAt = 0;
+    let pomoFinishedBanner = "";
+    let pomoStats = readPomodoroStats(todayKeyInit);
+
     let viewYear = todayInit.getFullYear();
     let viewMonth = todayInit.getMonth();
     let selectedDate = new Date(todayInit.getFullYear(), todayInit.getMonth(), todayInit.getDate());
-    let lastRenderedDayKey = dateKey(todayInit);
+    let lastRenderedDayKey = todayKeyInit;
     let lastRenderedTimeStr = "";
     let lastRenderedLunarDayKey = "";
     let clockTimer = null;
@@ -289,16 +470,38 @@
     let compactDateEl = null;
     let weatherAnchorEl = null;
     let calendarAnchorEl = null;
+    let countdownAnchorEl = null;
+    let todoAnchorEl = null;
+    let pomodoroAnchorEl = null;
     let weatherChipBtnEl = null;
     let weatherChipIconEl = null;
     let calendarChipBtnEl = null;
+    let countdownChipBtnEl = null;
+    let countdownChipTextEl = null;
+    let todoChipBtnEl = null;
+    let todoChipTextEl = null;
+    let pomodoroChipBtnEl = null;
+    let pomodoroChipTextEl = null;
     let weatherPopoverEl = null;
     let calendarPopoverEl = null;
+    let countdownPopoverEl = null;
+    let todoPopoverEl = null;
+    let pomodoroPopoverEl = null;
 
     function getActiveFlags() {
       const showWeather = !!(unlocked && widgetConfig.weatherEnabled);
       const showCalendar = !!(unlocked && widgetConfig.calendarEnabled);
-      return { showWeather, showCalendar, active: showWeather || showCalendar };
+      const showCountdown = !!(unlocked && widgetConfig.countdownEnabled);
+      const showTodo = !!(unlocked && widgetConfig.todoEnabled);
+      const showPomodoro = !!(unlocked && widgetConfig.pomodoroEnabled);
+      return {
+        showWeather,
+        showCalendar,
+        showCountdown,
+        showTodo,
+        showPomodoro,
+        active: showWeather || showCalendar || showCountdown || showTodo || showPomodoro
+      };
     }
 
     function getWeatherTarget() {
@@ -353,10 +556,17 @@
       if (!openPopover && !cityPickerOpen) return;
       openPopover = null;
       cityPickerOpen = false;
+      countdownFormOpen = false;
       if (weatherPopoverEl) weatherPopoverEl.hidden = true;
       if (calendarPopoverEl) calendarPopoverEl.hidden = true;
+      if (countdownPopoverEl) countdownPopoverEl.hidden = true;
+      if (todoPopoverEl) todoPopoverEl.hidden = true;
+      if (pomodoroPopoverEl) pomodoroPopoverEl.hidden = true;
       if (weatherChipBtnEl) weatherChipBtnEl.setAttribute("aria-expanded", "false");
       if (calendarChipBtnEl) calendarChipBtnEl.setAttribute("aria-expanded", "false");
+      if (countdownChipBtnEl) countdownChipBtnEl.setAttribute("aria-expanded", "false");
+      if (todoChipBtnEl) todoChipBtnEl.setAttribute("aria-expanded", "false");
+      if (pomodoroChipBtnEl) pomodoroChipBtnEl.setAttribute("aria-expanded", "false");
     }
 
     function togglePopover(target) {
@@ -366,10 +576,17 @@
       }
       openPopover = target;
       cityPickerOpen = false;
+      countdownFormOpen = false;
       if (weatherPopoverEl) weatherPopoverEl.hidden = target !== "weather";
       if (calendarPopoverEl) calendarPopoverEl.hidden = target !== "calendar";
+      if (countdownPopoverEl) countdownPopoverEl.hidden = target !== "countdown";
+      if (todoPopoverEl) todoPopoverEl.hidden = target !== "todo";
+      if (pomodoroPopoverEl) pomodoroPopoverEl.hidden = target !== "pomodoro";
       if (weatherChipBtnEl) weatherChipBtnEl.setAttribute("aria-expanded", String(target === "weather"));
       if (calendarChipBtnEl) calendarChipBtnEl.setAttribute("aria-expanded", String(target === "calendar"));
+      if (countdownChipBtnEl) countdownChipBtnEl.setAttribute("aria-expanded", String(target === "countdown"));
+      if (todoChipBtnEl) todoChipBtnEl.setAttribute("aria-expanded", String(target === "todo"));
+      if (pomodoroChipBtnEl) pomodoroChipBtnEl.setAttribute("aria-expanded", String(target === "pomodoro"));
 
       if (target === "weather") {
         renderWeatherSection();
@@ -378,12 +595,18 @@
         }
       } else if (target === "calendar") {
         renderCalendarCard();
+      } else if (target === "countdown") {
+        renderCountdownCard();
+      } else if (target === "todo") {
+        renderTodoCard();
+      } else if (target === "pomodoro") {
+        renderPomodoroCard();
       }
     }
 
     function updateClocks(force = false) {
       const now = new Date();
-      const { showCalendar, active } = getActiveFlags();
+      const { showCalendar, showCountdown, showPomodoro, active } = getActiveFlags();
       const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
       const curDayKey = dateKey(now);
       const needDateUpdate = force || curDayKey !== lastRenderedLunarDayKey;
@@ -402,6 +625,9 @@
             calendarChipBtnEl.title = tip;
           }
         }
+        if (showPomodoro && pomoRunning) {
+          tickPomodoro();
+        }
       } else {
         if (classicTimeEl && (force || timeStr !== lastRenderedTimeStr)) {
           classicTimeEl.textContent = timeStr;
@@ -414,10 +640,16 @@
       lastRenderedTimeStr = timeStr;
       if (needDateUpdate) lastRenderedLunarDayKey = curDayKey;
 
-      // 跨午夜仅在日历浮层打开时刷新高亮，未打开时等下次点击再懒渲染
+      // 跨午夜刷新日期相关缓存与已打开的浮层
       if (curDayKey !== lastRenderedDayKey) {
         lastRenderedDayKey = curDayKey;
+        pomoStats = readPomodoroStats(curDayKey);
         if (showCalendar && openPopover === "calendar") renderCalendarCard();
+        if (showCountdown) {
+          syncCountdownChip();
+          if (openPopover === "countdown") renderCountdownCard();
+        }
+        if (showPomodoro && openPopover === "pomodoro") renderPomodoroCard();
       }
     }
 
@@ -827,21 +1059,628 @@
       });
     }
 
+    function syncSaveStatusLabel() {
+      const el = bentoSlot.querySelector("#todo-sync-status");
+      if (!el) return;
+      const map = {
+        idle: "",
+        loading: "同步中...",
+        saving: "保存中...",
+        synced: "已同步",
+        local: "本地已存",
+        error: "仅本地保存"
+      };
+      el.textContent = map[syncStatus] || "";
+      el.className = `widget-sync-tag is-${syncStatus}`;
+    }
+
+    async function loadWidgetsState() {
+      const key = getAdminKey ? getAdminKey() : "";
+      if (!unlocked || !key) return;
+      if (!widgetConfig.countdownEnabled && !widgetConfig.todoEnabled) return;
+      if (stateLoadedForKey === key && syncStatus !== "error") return;
+
+      syncStatus = "loading";
+      syncSaveStatusLabel();
+
+      try {
+        const res = await fetch("/api/widgets-state", {
+          cache: "no-store",
+          headers: { "X-Admin-Key": key }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        stateLoadedForKey = key;
+        const remoteUpdated = Number(data.updatedAt) || 0;
+        const localUpdated = Number(widgetsState.updatedAt) || 0;
+
+        if (data.storage === "kv" && remoteUpdated >= localUpdated) {
+          widgetsState = {
+            todos: Array.isArray(data.todos) ? data.todos : [],
+            note: typeof data.note === "string" ? data.note : "",
+            countdowns: Array.isArray(data.countdowns) ? data.countdowns : [],
+            updatedAt: remoteUpdated
+          };
+          writeLocalWidgetsState(widgetsState);
+          syncStatus = "synced";
+        } else if (data.storage === "local") {
+          syncStatus = "local";
+        } else {
+          syncStatus = "synced";
+        }
+      } catch {
+        syncStatus = "error";
+      }
+
+      syncCountdownChip();
+      syncTodoChip();
+      syncSaveStatusLabel();
+      if (openPopover === "countdown") renderCountdownCard();
+      if (openPopover === "todo") renderTodoCard();
+    }
+
+    async function pushWidgetsState() {
+      const key = getAdminKey ? getAdminKey() : "";
+      if (!unlocked || !key) {
+        syncStatus = "local";
+        syncSaveStatusLabel();
+        return;
+      }
+
+      syncStatus = "saving";
+      syncSaveStatusLabel();
+
+      try {
+        const res = await fetch("/api/widgets-state", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Key": key
+          },
+          body: JSON.stringify(widgetsState)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (data.data && Number(data.data.updatedAt)) {
+          widgetsState.updatedAt = Number(data.data.updatedAt);
+          writeLocalWidgetsState(widgetsState);
+        }
+        syncStatus = "synced";
+      } catch {
+        syncStatus = "error";
+      }
+      syncSaveStatusLabel();
+    }
+
+    function scheduleSaveWidgetsState(immediate = false) {
+      widgetsState.updatedAt = Date.now();
+      writeLocalWidgetsState(widgetsState);
+      clearTimeout(stateSaveTimer);
+      if (immediate) {
+        pushWidgetsState();
+      } else {
+        syncStatus = "saving";
+        syncSaveStatusLabel();
+        stateSaveTimer = setTimeout(() => {
+          pushWidgetsState();
+        }, NOTE_SAVE_DEBOUNCE_MS);
+      }
+    }
+
+    // ==================== 倒计时 / 纪念日 ====================
+    function getFestivalsForToday(today) {
+      const key = dateKey(today);
+      if (cachedFestivalsDayKey !== key) {
+        cachedFestivalsDayKey = key;
+        cachedFestivals = getUpcomingFestivals(today, 6);
+      }
+      return cachedFestivals;
+    }
+
+    function getCustomCountdownItems(today) {
+      const list = Array.isArray(widgetsState.countdowns) ? widgetsState.countdowns : [];
+      return list
+        .map((item) => {
+          const targetDate = resolveCountdownDate(item.date, item.repeat, today);
+          if (!targetDate) return null;
+          const daysLeft = diffDays(today, targetDate);
+          return {
+            ...item,
+            targetDate,
+            daysLeft,
+            isFestival: false
+          };
+        })
+        .filter(Boolean);
+    }
+
+    function syncCountdownChip() {
+      if (!countdownChipTextEl || !countdownChipBtnEl) return;
+      const today = startOfDay(new Date());
+      const customUpcoming = getCustomCountdownItems(today)
+        .filter((item) => item.daysLeft >= 0)
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+      const festUpcoming = getFestivalsForToday(today);
+      const top = customUpcoming[0] || festUpcoming[0] || null;
+
+      if (!top) {
+        countdownChipTextEl.textContent = "倒计时";
+        countdownChipBtnEl.title = "点击查看倒计时与纪念日";
+        return;
+      }
+      const label = top.daysLeft === 0
+        ? `今天 · ${top.title}`
+        : `距${top.title} ${top.daysLeft}天`;
+      countdownChipTextEl.textContent = label;
+      countdownChipBtnEl.title = `${label}（${dateKey(top.targetDate)}，点击展开）`;
+    }
+
+    function formatCountdownBadge(daysLeft) {
+      if (daysLeft === 0) return { text: "今天", cls: "is-today" };
+      if (daysLeft > 0) return { text: `${daysLeft} 天`, cls: "" };
+      return { text: `已过 ${Math.abs(daysLeft)} 天`, cls: "is-past" };
+    }
+
+    function renderCountdownCard() {
+      const card = bentoSlot.querySelector("#bento-countdown-card");
+      if (!card) return;
+      const today = startOfDay(new Date());
+      const customItems = getCustomCountdownItems(today).sort((a, b) => {
+        const aUp = a.daysLeft >= 0;
+        const bUp = b.daysLeft >= 0;
+        if (aUp !== bUp) return aUp ? -1 : 1;
+        if (aUp) return a.daysLeft - b.daysLeft;
+        return b.daysLeft - a.daysLeft;
+      });
+      const festivals = getFestivalsForToday(today).slice(0, 4);
+
+      card.innerHTML = `
+        <div class="widget-card-header">
+          <span class="widget-card-title">⏳ 倒计时 &amp; 纪念日</span>
+          <button type="button" class="bento-mini-btn" id="cd-toggle-form">${countdownFormOpen ? "收起" : "+ 添加"}</button>
+        </div>
+        ${
+          countdownFormOpen
+            ? `<form class="cd-form" id="cd-add-form">
+                <input type="text" class="city-picker-input" id="cd-title-input" maxlength="40" placeholder="事件名称（如：发薪日、生日）" required />
+                <div class="cd-form-row">
+                  <input type="date" class="city-picker-input" id="cd-date-input" required />
+                  <label class="cd-repeat-check"><input type="checkbox" id="cd-repeat-input" checked /> 每年重复</label>
+                  <button type="submit" class="bento-mini-btn cd-submit-btn">保存</button>
+                </div>
+              </form>`
+            : ""
+        }
+        ${
+          customItems.length > 0
+            ? `<div class="widget-section-label">我的倒计时</div>
+               <div class="cd-list" id="cd-custom-list"></div>`
+            : `<div class="widget-empty-hint">暂无自定义倒计时，点右上角「+ 添加」记录重要日子</div>`
+        }
+        <div class="widget-section-label">近期节日</div>
+        <div class="cd-list cd-fest-list">
+          ${festivals
+            .map((item) => {
+              const badge = formatCountdownBadge(item.daysLeft);
+              return `
+                <div class="cd-item">
+                  <div class="cd-item-info">
+                    <span class="cd-item-title">${escapeHtml(item.title)}</span>
+                    <span class="cd-item-date">${escapeHtml(item.date)}</span>
+                  </div>
+                  <span class="cd-badge ${badge.cls}">${escapeHtml(badge.text)}</span>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+
+      const toggleBtn = card.querySelector("#cd-toggle-form");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", () => {
+          countdownFormOpen = !countdownFormOpen;
+          renderCountdownCard();
+          if (countdownFormOpen) {
+            const inp = card.querySelector("#cd-title-input");
+            if (inp) inp.focus();
+          }
+        });
+      }
+
+      const form = card.querySelector("#cd-add-form");
+      if (form) {
+        const dateInp = form.querySelector("#cd-date-input");
+        if (dateInp && !dateInp.value) dateInp.value = dateKey(today);
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const title = form.querySelector("#cd-title-input").value.trim().slice(0, 40);
+          const date = form.querySelector("#cd-date-input").value;
+          const repeat = form.querySelector("#cd-repeat-input").checked ? "yearly" : "none";
+          if (!title || !parseIsoDate(date)) return;
+          widgetsState.countdowns = [
+            ...(Array.isArray(widgetsState.countdowns) ? widgetsState.countdowns : []),
+            { id: makeId("c"), title, date, repeat }
+          ].slice(0, 20);
+          countdownFormOpen = false;
+          syncCountdownChip();
+          renderCountdownCard();
+          scheduleSaveWidgetsState(true);
+        });
+      }
+
+      const customListEl = card.querySelector("#cd-custom-list");
+      if (customListEl) {
+        customItems.forEach((item) => {
+          const row = document.createElement("div");
+          row.className = "cd-item";
+          const badge = formatCountdownBadge(item.daysLeft);
+          const dateLabel = item.repeat === "yearly" ? `${item.date.slice(5)} · 每年` : item.date;
+          row.innerHTML = `
+            <div class="cd-item-info">
+              <span class="cd-item-title">${escapeHtml(item.title)}</span>
+              <span class="cd-item-date">${escapeHtml(dateLabel)}</span>
+            </div>
+            <div class="cd-item-actions">
+              <span class="cd-badge ${badge.cls}">${escapeHtml(badge.text)}</span>
+              <button type="button" class="widget-del-btn" title="删除">✕</button>
+            </div>
+          `;
+          row.querySelector(".widget-del-btn").addEventListener("click", () => {
+            widgetsState.countdowns = (widgetsState.countdowns || []).filter((c) => c.id !== item.id);
+            syncCountdownChip();
+            renderCountdownCard();
+            scheduleSaveWidgetsState(true);
+          });
+          customListEl.appendChild(row);
+        });
+      }
+    }
+
+    // ==================== 待办清单 & 随手便签 ====================
+    function syncTodoChip() {
+      if (!todoChipTextEl || !todoChipBtnEl) return;
+      const pendingCount = (widgetsState.todos || []).filter((t) => !t.done).length;
+      if (pendingCount > 0) {
+        todoChipTextEl.textContent = `待办 ${pendingCount}`;
+        todoChipBtnEl.title = `有 ${pendingCount} 项未完成待办（点击展开待办与便签）`;
+      } else {
+        todoChipTextEl.textContent = "待办";
+        todoChipBtnEl.title = "点击打开待办清单与随手便签";
+      }
+    }
+
+    function renderTodoCard() {
+      const card = bentoSlot.querySelector("#bento-todo-card");
+      if (!card) return;
+      const todos = Array.isArray(widgetsState.todos) ? widgetsState.todos : [];
+      const pendingCount = todos.filter((t) => !t.done).length;
+      const doneCount = todos.length - pendingCount;
+
+      card.innerHTML = `
+        <div class="widget-card-header">
+          <div class="widget-seg-tabs">
+            <button type="button" class="widget-seg-btn${todoActiveTab === "todo" ? " active" : ""}" id="todo-tab-list">
+              待办${pendingCount > 0 ? ` (${pendingCount})` : ""}
+            </button>
+            <button type="button" class="widget-seg-btn${todoActiveTab === "note" ? " active" : ""}" id="todo-tab-note">
+              便签
+            </button>
+          </div>
+          <span class="widget-sync-tag" id="todo-sync-status"></span>
+        </div>
+        ${
+          todoActiveTab === "todo"
+            ? `<form class="todo-add-row" id="todo-add-form">
+                <input type="text" class="city-picker-input" id="todo-add-input" maxlength="160" placeholder="添加待办，按 Enter 确认..." autocomplete="off" />
+                <button type="submit" class="bento-mini-btn cd-submit-btn">添加</button>
+              </form>
+              <div class="todo-list" id="todo-items-slot"></div>
+              ${
+                todos.length > 0
+                  ? `<div class="widget-card-footer">
+                      <span class="widget-footer-info">${pendingCount} 项待办 · ${doneCount} 项已完成</span>
+                      ${doneCount > 0 ? `<button type="button" class="bento-mini-btn" id="todo-clear-done">清除已完成</button>` : ""}
+                    </div>`
+                  : ""
+              }`
+            : `<textarea class="todo-note-area" id="todo-note-input" maxlength="5000" placeholder="随手记点灵感、临时链接或备忘，自动同步到云端...">${escapeHtml(widgetsState.note || "")}</textarea>
+               <div class="widget-card-footer">
+                 <span class="widget-footer-info" id="todo-note-count">${(widgetsState.note || "").length} / 5000 字</span>
+                 ${widgetsState.note ? `<button type="button" class="bento-mini-btn" id="todo-note-clear">清空</button>` : ""}
+               </div>`
+        }
+      `;
+
+      syncSaveStatusLabel();
+
+      card.querySelector("#todo-tab-list").addEventListener("click", () => {
+        if (todoActiveTab === "todo") return;
+        todoActiveTab = "todo";
+        renderTodoCard();
+      });
+      card.querySelector("#todo-tab-note").addEventListener("click", () => {
+        if (todoActiveTab === "note") return;
+        todoActiveTab = "note";
+        renderTodoCard();
+        const ta = card.querySelector("#todo-note-input");
+        if (ta) ta.focus();
+      });
+
+      if (todoActiveTab === "todo") {
+        const form = card.querySelector("#todo-add-form");
+        const input = card.querySelector("#todo-add-input");
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const text = input.value.trim().slice(0, 160);
+          if (!text) return;
+          widgetsState.todos = [
+            { id: makeId("t"), text, done: false, createdAt: Date.now() },
+            ...todos
+          ].slice(0, 50);
+          syncTodoChip();
+          renderTodoCard();
+          const nextInp = card.querySelector("#todo-add-input");
+          if (nextInp) nextInp.focus();
+          scheduleSaveWidgetsState(true);
+        });
+
+        const slot = card.querySelector("#todo-items-slot");
+        if (todos.length === 0) {
+          slot.innerHTML = `<div class="widget-empty-hint">今天还没有待办事项，先记一条吧 ✨</div>`;
+        } else {
+          todos.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = `todo-item${item.done ? " is-done" : ""}`;
+            row.innerHTML = `
+              <label class="todo-item-label">
+                <input type="checkbox" ${item.done ? "checked" : ""} />
+                <span class="todo-item-text">${escapeHtml(item.text)}</span>
+              </label>
+              <button type="button" class="widget-del-btn" title="删除">✕</button>
+            `;
+            row.querySelector("input").addEventListener("change", (e) => {
+              item.done = e.target.checked;
+              syncTodoChip();
+              renderTodoCard();
+              scheduleSaveWidgetsState(true);
+            });
+            row.querySelector(".widget-del-btn").addEventListener("click", () => {
+              widgetsState.todos = (widgetsState.todos || []).filter((t) => t.id !== item.id);
+              syncTodoChip();
+              renderTodoCard();
+              scheduleSaveWidgetsState(true);
+            });
+            slot.appendChild(row);
+          });
+        }
+
+        const clearDoneBtn = card.querySelector("#todo-clear-done");
+        if (clearDoneBtn) {
+          clearDoneBtn.addEventListener("click", () => {
+            widgetsState.todos = (widgetsState.todos || []).filter((t) => !t.done);
+            syncTodoChip();
+            renderTodoCard();
+            scheduleSaveWidgetsState(true);
+          });
+        }
+      } else {
+        const ta = card.querySelector("#todo-note-input");
+        const countEl = card.querySelector("#todo-note-count");
+        ta.addEventListener("input", () => {
+          widgetsState.note = ta.value.slice(0, 5000);
+          if (countEl) countEl.textContent = `${widgetsState.note.length} / 5000 字`;
+          scheduleSaveWidgetsState(false);
+        });
+        const clearBtn = card.querySelector("#todo-note-clear");
+        if (clearBtn) {
+          clearBtn.addEventListener("click", () => {
+            if (!confirm("确认清空便签内容？")) return;
+            widgetsState.note = "";
+            renderTodoCard();
+            scheduleSaveWidgetsState(true);
+          });
+        }
+      }
+    }
+
+    // ==================== 番茄钟 ====================
+    function getPomoDurationSec(mode) {
+      return Math.max(1, Math.min(120, Number(pomoCustomMinutes[mode]) || POMO_MODES[mode].defaultMinutes)) * 60;
+    }
+
+    function syncPomodoroChip() {
+      if (!pomodoroChipTextEl || !pomodoroChipBtnEl) return;
+      pomodoroChipBtnEl.classList.toggle("is-running", pomoRunning);
+      if (pomoRunning) {
+        pomodoroChipTextEl.textContent = formatMmSs(pomoRemainingSec);
+        pomodoroChipBtnEl.title = `${POMO_MODES[pomoMode].label}进行中，剩余 ${formatMmSs(pomoRemainingSec)}（点击展开）`;
+      } else {
+        const totalSec = getPomoDurationSec(pomoMode);
+        if (pomoRemainingSec > 0 && pomoRemainingSec < totalSec) {
+          pomodoroChipTextEl.textContent = formatMmSs(pomoRemainingSec);
+          pomodoroChipBtnEl.title = `${POMO_MODES[pomoMode].label}已暂停（点击继续）`;
+        } else {
+          pomodoroChipTextEl.textContent = "番茄钟";
+          pomodoroChipBtnEl.title = `点击开启${POMO_MODES[pomoMode].label}计时`;
+        }
+      }
+    }
+
+    function notifyPomodoroDone(completedMode) {
+      playChime();
+      const label = POMO_MODES[completedMode].label;
+      pomoFinishedBanner = completedMode === "focus"
+        ? "专注完成！喝口水休息一下吧 🎉"
+        : `${label}结束，准备开启下一轮专注 💪`;
+      try {
+        if ("Notification" in global && Notification.permission === "granted") {
+          new Notification("SNAIL NAV 番茄钟", { body: pomoFinishedBanner });
+        }
+      } catch {
+        // 忽略通知权限限制
+      }
+    }
+
+    function tickPomodoro() {
+      if (!pomoRunning) return;
+      const remain = Math.max(0, (pomoEndAt - Date.now()) / 1000);
+      pomoRemainingSec = remain;
+
+      if (remain <= 0) {
+        const finishedMode = pomoMode;
+        pomoRunning = false;
+        pomoEndAt = 0;
+        if (finishedMode === "focus") {
+          const todayKey = dateKey(new Date());
+          pomoStats = readPomodoroStats(todayKey);
+          pomoStats.count += 1;
+          writePomodoroStats(pomoStats);
+          pomoMode = "short";
+        } else {
+          pomoMode = "focus";
+        }
+        pomoRemainingSec = getPomoDurationSec(pomoMode);
+        notifyPomodoroDone(finishedMode);
+        syncPomodoroChip();
+        if (openPopover === "pomodoro") renderPomodoroCard();
+        return;
+      }
+
+      syncPomodoroChip();
+      const timeEl = bentoSlot.querySelector("#pomo-display-time");
+      if (timeEl) timeEl.textContent = formatMmSs(pomoRemainingSec);
+      const progressEl = bentoSlot.querySelector("#pomo-progress-bar");
+      if (progressEl) {
+        const total = getPomoDurationSec(pomoMode);
+        const pct = Math.max(0, Math.min(100, ((total - pomoRemainingSec) / total) * 100));
+        progressEl.style.width = `${pct.toFixed(1)}%`;
+      }
+    }
+
+    function renderPomodoroCard() {
+      const card = bentoSlot.querySelector("#bento-pomodoro-card");
+      if (!card) return;
+      const total = getPomoDurationSec(pomoMode);
+      const pct = Math.max(0, Math.min(100, ((total - pomoRemainingSec) / total) * 100));
+
+      card.innerHTML = `
+        <div class="widget-card-header">
+          <span class="widget-card-title">🍅 番茄钟</span>
+          <span class="pomo-stats-pill">今日完成 ${pomoStats.count} 个</span>
+        </div>
+        <div class="widget-seg-tabs pomo-modes">
+          ${Object.keys(POMO_MODES)
+            .map(
+              (m) => `
+              <button type="button" class="widget-seg-btn${pomoMode === m ? " active" : ""}" data-mode="${m}">
+                ${POMO_MODES[m].label} ${pomoCustomMinutes[m]}m
+              </button>`
+            )
+            .join("")}
+        </div>
+        <div class="pomo-display-wrap">
+          <div class="pomo-display-time" id="pomo-display-time">${escapeHtml(formatMmSs(pomoRemainingSec))}</div>
+          <div class="pomo-progress-track">
+            <div class="pomo-progress-bar" id="pomo-progress-bar" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+          ${pomoFinishedBanner ? `<div class="pomo-banner">${escapeHtml(pomoFinishedBanner)}</div>` : ""}
+        </div>
+        <div class="pomo-controls">
+          <button type="button" class="bento-mini-btn pomo-primary-btn" id="pomo-toggle-btn">
+            ${pomoRunning ? "暂停" : "开始专注"}
+          </button>
+          <button type="button" class="bento-mini-btn" id="pomo-reset-btn">重置</button>
+        </div>
+        <div class="pomo-custom-row">
+          <label for="pomo-min-input">当前时长（分钟）</label>
+          <input type="number" class="city-picker-input pomo-min-input" id="pomo-min-input" min="1" max="120" value="${escapeHtml(pomoCustomMinutes[pomoMode])}" />
+        </div>
+      `;
+
+      card.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextMode = btn.getAttribute("data-mode");
+          if (!POMO_MODES[nextMode]) return;
+          pomoMode = nextMode;
+          pomoRunning = false;
+          pomoEndAt = 0;
+          pomoFinishedBanner = "";
+          pomoRemainingSec = getPomoDurationSec(pomoMode);
+          syncPomodoroChip();
+          renderPomodoroCard();
+        });
+      });
+
+      card.querySelector("#pomo-toggle-btn").addEventListener("click", () => {
+        pomoFinishedBanner = "";
+        if (pomoRunning) {
+          pomoRemainingSec = Math.max(0, (pomoEndAt - Date.now()) / 1000);
+          pomoRunning = false;
+          pomoEndAt = 0;
+        } else {
+          if (pomoRemainingSec <= 0) pomoRemainingSec = getPomoDurationSec(pomoMode);
+          pomoEndAt = Date.now() + pomoRemainingSec * 1000;
+          pomoRunning = true;
+          if ("Notification" in global && Notification.permission === "default") {
+            Notification.requestPermission().catch(() => {});
+          }
+        }
+        syncPomodoroChip();
+        renderPomodoroCard();
+      });
+
+      card.querySelector("#pomo-reset-btn").addEventListener("click", () => {
+        pomoRunning = false;
+        pomoEndAt = 0;
+        pomoFinishedBanner = "";
+        pomoRemainingSec = getPomoDurationSec(pomoMode);
+        syncPomodoroChip();
+        renderPomodoroCard();
+      });
+
+      const minInput = card.querySelector("#pomo-min-input");
+      minInput.addEventListener("change", () => {
+        const val = Math.max(1, Math.min(120, Math.round(Number(minInput.value) || POMO_MODES[pomoMode].defaultMinutes)));
+        pomoCustomMinutes[pomoMode] = val;
+        minInput.value = String(val);
+        if (!pomoRunning) {
+          pomoRemainingSec = val * 60;
+          syncPomodoroChip();
+          renderPomodoroCard();
+        }
+      });
+    }
+
     function renderShell() {
-      const { showWeather, showCalendar, active } = getActiveFlags();
+      const { showWeather, showCalendar, showCountdown, showTodo, showPomodoro, active } = getActiveFlags();
       openPopover = null;
       cityPickerOpen = false;
+      countdownFormOpen = false;
 
       if (!active) {
         bentoTimeEl = null;
         compactDateEl = null;
         weatherAnchorEl = null;
         calendarAnchorEl = null;
+        countdownAnchorEl = null;
+        todoAnchorEl = null;
+        pomodoroAnchorEl = null;
         weatherChipBtnEl = null;
         weatherChipIconEl = null;
         calendarChipBtnEl = null;
+        countdownChipBtnEl = null;
+        countdownChipTextEl = null;
+        todoChipBtnEl = null;
+        todoChipTextEl = null;
+        pomodoroChipBtnEl = null;
+        pomodoroChipTextEl = null;
         weatherPopoverEl = null;
         calendarPopoverEl = null;
+        countdownPopoverEl = null;
+        todoPopoverEl = null;
+        pomodoroPopoverEl = null;
         bentoSlot.style.display = "none";
         bentoSlot.className = "compact-hero";
         bentoSlot.innerHTML = "";
@@ -890,6 +1729,45 @@
                 </div>`
               : `<div class="clock-date compact-plain-date" id="compact-date-text">${escapeHtml(dateStr)}</div>`
           }
+          ${
+            showCountdown
+              ? `<div class="widget-anchor" id="countdown-anchor">
+                  <button type="button" class="calendar-chip countdown-chip" id="countdown-chip-btn" aria-expanded="false" aria-haspopup="dialog" title="倒计时与纪念日">
+                    <span class="calendar-chip-icon" aria-hidden="true">⏳</span>
+                    <span id="countdown-chip-text">倒计时</span>
+                  </button>
+                  <div class="widget-popover countdown-popover" id="countdown-popover" role="dialog" aria-label="倒计时与纪念日" hidden>
+                    <div class="widget-card" id="bento-countdown-card"></div>
+                  </div>
+                </div>`
+              : ""
+          }
+          ${
+            showTodo
+              ? `<div class="widget-anchor" id="todo-anchor">
+                  <button type="button" class="calendar-chip todo-chip" id="todo-chip-btn" aria-expanded="false" aria-haspopup="dialog" title="待办清单与随手便签">
+                    <span class="calendar-chip-icon" aria-hidden="true">📝</span>
+                    <span id="todo-chip-text">待办</span>
+                  </button>
+                  <div class="widget-popover todo-popover" id="todo-popover" role="dialog" aria-label="待办清单与便签" hidden>
+                    <div class="widget-card" id="bento-todo-card"></div>
+                  </div>
+                </div>`
+              : ""
+          }
+          ${
+            showPomodoro
+              ? `<div class="widget-anchor" id="pomodoro-anchor">
+                  <button type="button" class="calendar-chip pomodoro-chip" id="pomodoro-chip-btn" aria-expanded="false" aria-haspopup="dialog" title="番茄钟专注计时">
+                    <span class="calendar-chip-icon" aria-hidden="true">🍅</span>
+                    <span id="pomodoro-chip-text">番茄钟</span>
+                  </button>
+                  <div class="widget-popover pomodoro-popover" id="pomodoro-popover" role="dialog" aria-label="番茄钟" hidden>
+                    <div class="widget-card" id="bento-pomodoro-card"></div>
+                  </div>
+                </div>`
+              : ""
+          }
         </div>
       `;
 
@@ -897,38 +1775,53 @@
       compactDateEl = bentoSlot.querySelector("#compact-date-text");
       weatherAnchorEl = bentoSlot.querySelector("#weather-anchor");
       calendarAnchorEl = bentoSlot.querySelector("#calendar-anchor");
+      countdownAnchorEl = bentoSlot.querySelector("#countdown-anchor");
+      todoAnchorEl = bentoSlot.querySelector("#todo-anchor");
+      pomodoroAnchorEl = bentoSlot.querySelector("#pomodoro-anchor");
       weatherChipBtnEl = bentoSlot.querySelector("#weather-chip-btn");
       weatherChipIconEl = bentoSlot.querySelector("#weather-chip-icon");
       calendarChipBtnEl = bentoSlot.querySelector("#calendar-chip-btn");
+      countdownChipBtnEl = bentoSlot.querySelector("#countdown-chip-btn");
+      countdownChipTextEl = bentoSlot.querySelector("#countdown-chip-text");
+      todoChipBtnEl = bentoSlot.querySelector("#todo-chip-btn");
+      todoChipTextEl = bentoSlot.querySelector("#todo-chip-text");
+      pomodoroChipBtnEl = bentoSlot.querySelector("#pomodoro-chip-btn");
+      pomodoroChipTextEl = bentoSlot.querySelector("#pomodoro-chip-text");
       weatherPopoverEl = bentoSlot.querySelector("#weather-popover");
       calendarPopoverEl = bentoSlot.querySelector("#calendar-popover");
+      countdownPopoverEl = bentoSlot.querySelector("#countdown-popover");
+      todoPopoverEl = bentoSlot.querySelector("#todo-popover");
+      pomodoroPopoverEl = bentoSlot.querySelector("#pomodoro-popover");
 
       lastRenderedTimeStr = timeStr;
       lastRenderedLunarDayKey = dateKey(now);
 
-      if (weatherChipBtnEl) {
-        weatherChipBtnEl.addEventListener("click", (e) => {
-          e.stopPropagation();
-          togglePopover("weather");
-        });
-      }
-      if (weatherPopoverEl) {
-        weatherPopoverEl.addEventListener("click", (e) => e.stopPropagation());
-      }
-      if (calendarChipBtnEl) {
-        calendarChipBtnEl.addEventListener("click", (e) => {
-          e.stopPropagation();
-          togglePopover("calendar");
-        });
-      }
-      if (calendarPopoverEl) {
-        calendarPopoverEl.addEventListener("click", (e) => e.stopPropagation());
-      }
+      const bindPopover = (btn, pop, key) => {
+        if (btn) {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            togglePopover(key);
+          });
+        }
+        if (pop) {
+          pop.addEventListener("click", (e) => e.stopPropagation());
+        }
+      };
+
+      bindPopover(weatherChipBtnEl, weatherPopoverEl, "weather");
+      bindPopover(calendarChipBtnEl, calendarPopoverEl, "calendar");
+      bindPopover(countdownChipBtnEl, countdownPopoverEl, "countdown");
+      bindPopover(todoChipBtnEl, todoPopoverEl, "todo");
+      bindPopover(pomodoroChipBtnEl, pomodoroPopoverEl, "pomodoro");
 
       if (showWeather) {
         syncWeatherChip();
         loadWeather({ force: false });
       }
+      if (showCountdown) syncCountdownChip();
+      if (showTodo) syncTodoChip();
+      if (showPomodoro) syncPomodoroChip();
+      if (showCountdown || showTodo) loadWidgetsState();
     }
 
     function sync(state) {
@@ -941,11 +1834,19 @@
       widgetConfig = {
         weatherEnabled: !!nextWidgets.weatherEnabled,
         calendarEnabled: !!nextWidgets.calendarEnabled,
+        countdownEnabled: !!nextWidgets.countdownEnabled,
+        todoEnabled: !!nextWidgets.todoEnabled,
+        pomodoroEnabled: !!nextWidgets.pomodoroEnabled,
         defaultCity: typeof nextWidgets.defaultCity === "string" ? nextWidgets.defaultCity.trim() : ""
       };
 
       if (!unlocked) {
         weatherState = { status: "idle", data: null, error: "" };
+        stateLoadedForKey = "";
+        syncStatus = "idle";
+        clearTimeout(stateSaveTimer);
+        pomoRunning = false;
+        pomoEndAt = 0;
       } else if (prevWeatherOn && prevCity !== widgetConfig.defaultCity && !readSavedCity()) {
         weatherState = { status: "idle", data: null, error: "" };
       }
@@ -969,7 +1870,14 @@
 
     document.addEventListener("click", (e) => {
       if (!openPopover || !e.target.isConnected) return;
-      const activeAnchor = openPopover === "weather" ? weatherAnchorEl : calendarAnchorEl;
+      const anchorMap = {
+        weather: weatherAnchorEl,
+        calendar: calendarAnchorEl,
+        countdown: countdownAnchorEl,
+        todo: todoAnchorEl,
+        pomodoro: pomodoroAnchorEl
+      };
+      const activeAnchor = anchorMap[openPopover];
       if (activeAnchor && !activeAnchor.contains(e.target)) {
         closePopovers();
       }

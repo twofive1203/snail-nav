@@ -3,6 +3,9 @@ const KV_KEY = "nebula_nav_config_v1";
 const DEFAULT_WIDGETS = {
   weatherEnabled: true,
   calendarEnabled: true,
+  countdownEnabled: true,
+  todoEnabled: true,
+  pomodoroEnabled: true,
   defaultCity: "北京"
 };
 
@@ -83,6 +86,9 @@ function normalizeWidgets(widgets) {
   return {
     weatherEnabled: src.weatherEnabled === undefined ? DEFAULT_WIDGETS.weatherEnabled : !!src.weatherEnabled,
     calendarEnabled: src.calendarEnabled === undefined ? DEFAULT_WIDGETS.calendarEnabled : !!src.calendarEnabled,
+    countdownEnabled: src.countdownEnabled === undefined ? DEFAULT_WIDGETS.countdownEnabled : !!src.countdownEnabled,
+    todoEnabled: src.todoEnabled === undefined ? DEFAULT_WIDGETS.todoEnabled : !!src.todoEnabled,
+    pomodoroEnabled: src.pomodoroEnabled === undefined ? DEFAULT_WIDGETS.pomodoroEnabled : !!src.pomodoroEnabled,
     defaultCity: city
   };
 }
@@ -130,7 +136,14 @@ export async function onRequestGet(context) {
     const visibleGroups = unlocked ? groups : groups.filter((group) => !isPrivateGroup(group));
     const widgets = unlocked
       ? normalizeWidgets(data.widgets)
-      : { weatherEnabled: false, calendarEnabled: false, defaultCity: "" };
+      : {
+          weatherEnabled: false,
+          calendarEnabled: false,
+          countdownEnabled: false,
+          todoEnabled: false,
+          pomodoroEnabled: false,
+          defaultCity: ""
+        };
 
     return json({
       siteTitle: data.siteTitle || DEFAULT_CONFIG.siteTitle,

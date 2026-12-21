@@ -621,6 +621,9 @@
         <div class="setting-switches">
           <label class="toggle-pill"><input type="checkbox" id="widget-weather-toggle" checked /> ⛅ 天气卡片</label>
           <label class="toggle-pill"><input type="checkbox" id="widget-calendar-toggle" checked /> 📅 农历日历</label>
+          <label class="toggle-pill"><input type="checkbox" id="widget-countdown-toggle" checked /> ⏳ 倒计时</label>
+          <label class="toggle-pill"><input type="checkbox" id="widget-todo-toggle" checked /> 📝 待办便签</label>
+          <label class="toggle-pill"><input type="checkbox" id="widget-pomodoro-toggle" checked /> 🍅 番茄钟</label>
         </div>
       </div>
       <div class="setting-item">
@@ -741,7 +744,14 @@
     let config = {
       siteTitle: "SNAIL NAV",
       bgMode: "constellation",
-      widgets: { weatherEnabled: true, calendarEnabled: true, defaultCity: "北京" },
+      widgets: {
+        weatherEnabled: true,
+        calendarEnabled: true,
+        countdownEnabled: true,
+        todoEnabled: true,
+        pomodoroEnabled: true,
+        defaultCity: "北京"
+      },
       groups: []
     };
     let activeGroupId = null;
@@ -817,6 +827,9 @@
       return {
         weatherEnabled: src.weatherEnabled === undefined ? true : !!src.weatherEnabled,
         calendarEnabled: src.calendarEnabled === undefined ? true : !!src.calendarEnabled,
+        countdownEnabled: src.countdownEnabled === undefined ? true : !!src.countdownEnabled,
+        todoEnabled: src.todoEnabled === undefined ? true : !!src.todoEnabled,
+        pomodoroEnabled: src.pomodoroEnabled === undefined ? true : !!src.pomodoroEnabled,
         defaultCity: typeof src.defaultCity === "string" ? src.defaultCity.trim().slice(0, 32) : "北京"
       };
     }
@@ -827,6 +840,9 @@
       document.getElementById("bg-mode-select").value = config.bgMode || "constellation";
       document.getElementById("widget-weather-toggle").checked = config.widgets.weatherEnabled;
       document.getElementById("widget-calendar-toggle").checked = config.widgets.calendarEnabled;
+      document.getElementById("widget-countdown-toggle").checked = config.widgets.countdownEnabled;
+      document.getElementById("widget-todo-toggle").checked = config.widgets.todoEnabled;
+      document.getElementById("widget-pomodoro-toggle").checked = config.widgets.pomodoroEnabled;
       document.getElementById("widget-city-input").value = config.widgets.defaultCity;
       bgController.setMode(config.bgMode || "constellation");
     }
@@ -936,6 +952,9 @@
       config.widgets = {
         weatherEnabled: document.getElementById("widget-weather-toggle").checked,
         calendarEnabled: document.getElementById("widget-calendar-toggle").checked,
+        countdownEnabled: document.getElementById("widget-countdown-toggle").checked,
+        todoEnabled: document.getElementById("widget-todo-toggle").checked,
+        pomodoroEnabled: document.getElementById("widget-pomodoro-toggle").checked,
         defaultCity: document.getElementById("widget-city-input").value.trim().slice(0, 32)
       };
       syncToCloud("全局设置已保存到云端");
