@@ -121,90 +121,154 @@
       user-select: none;
     }
 
-    .hero { text-align: center; margin-bottom: 32px; }
+    .hero {
+      text-align: center;
+      margin-bottom: 24px;
+      position: relative;
+      z-index: 30;
+    }
 
-    .clock-time {
+    .clock-time,
+    .compact-clock-time {
       font-size: clamp(46px, 7vw, 72px);
       font-weight: 700;
       letter-spacing: 3px;
-      line-height: 1.1;
-      text-shadow: 0 0 28px rgba(0, 242, 254, 0.35);
+      line-height: 1.08;
+      text-shadow: 0 0 26px rgba(0, 242, 254, 0.34);
       font-variant-numeric: tabular-nums;
     }
 
     .clock-date { margin-top: 8px; font-size: 14px; color: var(--text-sub); letter-spacing: 1px; }
 
-    /* 顶部 Bento 融合仪表盘（仅登录后按配置显示） */
-    .bento-dashboard {
-      display: grid;
-      grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
-      gap: 16px;
-      text-align: left;
-      animation: tabFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .bento-dashboard.single {
-      grid-template-columns: minmax(0, 1fr);
-      max-width: 680px;
-      margin: 0 auto;
-    }
-
-    .bento-card {
-      position: relative;
-      background: linear-gradient(155deg, rgba(19, 28, 49, 0.84), rgba(11, 17, 32, 0.78));
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-lg);
-      padding: 18px 22px;
-      box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transition: border-color 0.25s ease;
-    }
-
-    .bento-card:hover { border-color: rgba(255, 255, 255, 0.2); }
-
-    .bento-left-card {
+    /* 紧凑型顶部模块（仅登录后按配置显示） */
+    .compact-hero {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
+      align-items: center;
+      gap: 10px;
+      animation: tabFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .bento-left-card.compact-clock {
+    .compact-time-row {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
       justify-content: center;
-      text-align: center;
-      padding: 26px 22px;
     }
 
-    .bento-clock-time {
-      font-size: clamp(34px, 4.4vw, 48px);
-      font-weight: 700;
-      letter-spacing: 2px;
-      line-height: 1.08;
-      text-shadow: 0 0 24px rgba(0, 242, 254, 0.32);
-      font-variant-numeric: tabular-nums;
+    .widget-anchor {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
     }
 
-    .bento-left-card.compact-clock .bento-clock-time {
-      font-size: clamp(44px, 5.6vw, 60px);
+    .widget-anchor.weather-anchor {
+      position: absolute;
+      left: calc(100% + 14px);
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 40;
     }
 
-    .bento-clock-date {
-      margin-top: 6px;
-      font-size: 13px;
-      color: var(--text-sub);
-      letter-spacing: 0.6px;
-    }
-
-    .bento-clock-lunar {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #cbd5e1;
+    .compact-sub-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: center;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
-    .bento-left-card.compact-clock .bento-clock-lunar { justify-content: center; }
+    .weather-chip,
+    .calendar-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    }
+
+    .weather-chip {
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
+      padding: 0;
+    }
+
+    .weather-chip-icon {
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .calendar-chip {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      color: #cbd5e1;
+      letter-spacing: 0.4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .calendar-chip-icon {
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.9;
+    }
+
+    .weather-chip:hover,
+    .calendar-chip:hover,
+    .weather-chip[aria-expanded="true"],
+    .calendar-chip[aria-expanded="true"] {
+      border-color: rgba(0, 242, 254, 0.58);
+      background: rgba(18, 30, 56, 0.9);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), 0 0 16px rgba(0, 242, 254, 0.18);
+    }
+
+    .weather-chip:hover { transform: translateY(-1px); }
+    .calendar-chip:hover { transform: translateY(-1px); }
+
+    .compact-plain-date {
+      margin-top: 0;
+    }
+
+    /* 浮层弹窗：不推开下方内容，避免页面抖动 */
+    .widget-popover {
+      position: absolute;
+      top: calc(100% + 12px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      text-align: left;
+      background: linear-gradient(155deg, rgba(16, 24, 44, 0.97), rgba(9, 14, 28, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      animation: popoverIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .widget-popover[hidden] { display: none; }
+
+    .weather-popover {
+      width: 344px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .calendar-popover {
+      width: 368px;
+      max-width: calc(100vw - 24px);
+    }
+
+    @keyframes popoverIn {
+      from { opacity: 0; transform: translate(-50%, -6px) scale(0.98); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
 
     .bento-fest-pill {
       display: inline-flex;
@@ -217,18 +281,12 @@
       border: 1px solid rgba(0, 242, 254, 0.45);
     }
 
-    .weather-divider {
-      height: 1px;
-      background: rgba(255, 255, 255, 0.08);
-      margin-bottom: 12px;
-    }
-
     .weather-placeholder {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      min-height: 92px;
+      min-height: 76px;
       font-size: 13px;
       color: var(--text-sub);
     }
@@ -237,7 +295,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
@@ -250,7 +308,7 @@
     .weather-icon { font-size: 32px; line-height: 1; }
 
     .weather-temp {
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 700;
       line-height: 1;
       font-variant-numeric: tabular-nums;
@@ -263,20 +321,20 @@
     .weather-desc-text { font-size: 13px; font-weight: 600; color: var(--text-main); }
     .weather-hl { font-size: 11px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
 
-    .weather-actions { display: flex; align-items: center; gap: 6px; }
+    .weather-actions { display: flex; align-items: center; gap: 5px; }
 
     .weather-city-btn {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 6px 10px;
-      border-radius: 10px;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 9px;
       border: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(255, 255, 255, 0.06);
       color: var(--text-main);
       font-size: 12px;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: border-color 0.2s, background-color 0.2s;
     }
 
     .weather-city-btn:hover {
@@ -298,7 +356,7 @@
       color: var(--text-main);
       font-size: 12px;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: border-color 0.2s, background-color 0.2s, opacity 0.2s;
     }
 
     .bento-icon-btn { width: 28px; font-size: 14px; }
@@ -314,7 +372,7 @@
     .weather-metrics {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
       margin-top: 10px;
       font-size: 12px;
@@ -347,16 +405,11 @@
     .forecast-range { font-size: 11px; color: var(--text-main); font-weight: 500; }
 
     .weather-city-picker {
-      position: absolute;
-      left: 14px;
-      right: 14px;
-      bottom: 14px;
-      z-index: 20;
-      padding: 12px;
-      border-radius: 14px;
-      background: rgba(11, 18, 34, 0.96);
-      border: 1px solid rgba(0, 242, 254, 0.35);
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(8, 13, 26, 0.92);
+      border: 1px solid rgba(0, 242, 254, 0.32);
     }
 
     .city-picker-bar {
@@ -412,7 +465,7 @@
       font-size: 12px;
       cursor: pointer;
       text-align: left;
-      transition: all 0.15s;
+      transition: background-color 0.15s, border-color 0.15s;
     }
 
     .city-result-item:hover {
@@ -423,11 +476,10 @@
     .city-result-name { font-weight: 600; }
     .city-result-sub { font-size: 11px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* 日历卡片 */
+    /* 日历浮层内容 */
     .bento-calendar-card {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       gap: 8px;
     }
 
@@ -478,13 +530,13 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 35px;
+      height: 36px;
       border-radius: 9px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-main);
       cursor: pointer;
-      transition: all 0.16s ease;
+      transition: background-color 0.15s, border-color 0.15s;
       padding: 1px;
       font-variant-numeric: tabular-nums;
     }
@@ -544,7 +596,7 @@
 
     .search-box {
       max-width: 680px;
-      margin: 24px auto 0;
+      margin: 18px auto 0;
       display: flex;
       align-items: center;
       background: rgba(15, 23, 42, 0.84);
@@ -958,10 +1010,6 @@
 
     .footer-sep { margin: 0 8px; opacity: 0.4; }
 
-    @media (max-width: 860px) {
-      .bento-dashboard { grid-template-columns: 1fr; }
-    }
-
     @media (max-width: 768px) {
       .nav-header-row { flex-direction: column; align-items: stretch; gap: 10px; }
       .local-filter-box { width: 100%; margin-bottom: 0; }
@@ -971,15 +1019,35 @@
       .container { padding: 20px 14px 36px; }
       .links-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
       .tab-panel { padding: 16px; }
-      .bento-card { padding: 16px; }
+      .compact-time-row { gap: 10px; }
+      .widget-anchor.weather-anchor {
+        position: static;
+        transform: none;
+      }
+      .weather-chip {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+      }
+      .weather-chip-icon { font-size: 20px; }
+      .widget-popover {
+        position: fixed;
+        top: 152px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 14px;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .aurora-orb,
-      .bento-dashboard,
+      .compact-hero,
+      .widget-popover,
       .tab-panel {
         animation: none !important;
       }
+      .weather-chip,
+      .calendar-chip,
       .link-card,
       .tab-item,
       .search-box,
@@ -1008,7 +1076,7 @@
         <div class="clock-date" id="clock-date">加载中...</div>
       </div>
 
-      <div class="bento-dashboard" id="bento-slot" style="display:none;"></div>
+      <div class="compact-hero" id="bento-slot" style="display:none;"></div>
 
       <form class="search-box" id="search-form">
         <select class="engine-select" id="engine-select" aria-label="搜索引擎">
@@ -1448,6 +1516,8 @@
       const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
       if (e.key === "Escape" && navWidgets.isCityPickerOpen()) {
         navWidgets.closeCityPicker();
+      } else if (e.key === "Escape" && navWidgets.isPopoverOpen()) {
+        navWidgets.closePopovers();
       } else if (e.key === "Escape" && filterQuery) {
         clearFilter(true);
       } else if (!isTyping && e.key === "/") {

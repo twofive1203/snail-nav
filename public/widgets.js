@@ -268,6 +268,7 @@
     let unlocked = false;
     let widgetConfig = { weatherEnabled: false, calendarEnabled: false, defaultCity: "" };
     let weatherState = { status: "idle", data: null, error: "" };
+    let openPopover = null; // null | "weather" | "calendar"
     let cityPickerOpen = false;
     let citySearchResults = [];
     let citySearching = false;
@@ -285,8 +286,14 @@
     let clockTimer = null;
 
     let bentoTimeEl = null;
-    let bentoDateEl = null;
-    let bentoLunarEl = null;
+    let compactDateEl = null;
+    let weatherAnchorEl = null;
+    let calendarAnchorEl = null;
+    let weatherChipBtnEl = null;
+    let weatherChipIconEl = null;
+    let calendarChipBtnEl = null;
+    let weatherPopoverEl = null;
+    let calendarPopoverEl = null;
 
     function getActiveFlags() {
       const showWeather = !!(unlocked && widgetConfig.weatherEnabled);
@@ -317,8 +324,61 @@
     function buildClockParts(now) {
       const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
       const dateStr = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${WEEKDAYS_FULL[now.getDay()]}`;
+      const compactDateStr = `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEKDAYS_FULL[now.getDay()]}`;
       const lunar = getLunarInfo(now);
-      return { timeStr, dateStr, lunar };
+      return { timeStr, dateStr, compactDateStr, lunar };
+    }
+
+    function syncWeatherChip() {
+      if (!weatherChipBtnEl || !weatherChipIconEl) return;
+      const d = weatherState.data;
+      if (d && d.current) {
+        const desc = describeWeather(d.current.code, d.current.isDay !== false);
+        const tempText = d.current.temp !== null && d.current.temp !== undefined ? ` ${d.current.temp}°` : "";
+        weatherChipIconEl.textContent = desc.icon;
+        weatherChipBtnEl.title = `${d.city || "当前城市"} · ${desc.text}${tempText}（点击查看详情）`;
+        weatherChipBtnEl.setAttribute("aria-label", weatherChipBtnEl.title);
+      } else if (weatherState.status === "error") {
+        weatherChipIconEl.textContent = "⚠️";
+        weatherChipBtnEl.title = `${weatherState.error || "天气加载失败"}（点击重试）`;
+        weatherChipBtnEl.setAttribute("aria-label", weatherChipBtnEl.title);
+      } else {
+        weatherChipIconEl.textContent = "☁️";
+        weatherChipBtnEl.title = "正在获取天气...（点击查看）";
+        weatherChipBtnEl.setAttribute("aria-label", weatherChipBtnEl.title);
+      }
+    }
+
+    function closePopovers() {
+      if (!openPopover && !cityPickerOpen) return;
+      openPopover = null;
+      cityPickerOpen = false;
+      if (weatherPopoverEl) weatherPopoverEl.hidden = true;
+      if (calendarPopoverEl) calendarPopoverEl.hidden = true;
+      if (weatherChipBtnEl) weatherChipBtnEl.setAttribute("aria-expanded", "false");
+      if (calendarChipBtnEl) calendarChipBtnEl.setAttribute("aria-expanded", "false");
+    }
+
+    function togglePopover(target) {
+      if (openPopover === target) {
+        closePopovers();
+        return;
+      }
+      openPopover = target;
+      cityPickerOpen = false;
+      if (weatherPopoverEl) weatherPopoverEl.hidden = target !== "weather";
+      if (calendarPopoverEl) calendarPopoverEl.hidden = target !== "calendar";
+      if (weatherChipBtnEl) weatherChipBtnEl.setAttribute("aria-expanded", String(target === "weather"));
+      if (calendarChipBtnEl) calendarChipBtnEl.setAttribute("aria-expanded", String(target === "calendar"));
+
+      if (target === "weather") {
+        renderWeatherSection();
+        if (!weatherState.data && weatherState.status !== "loading") {
+          loadWeather({ force: false });
+        }
+      } else if (target === "calendar") {
+        renderCalendarCard();
+      }
     }
 
     function updateClocks(force = false) {
@@ -332,13 +392,14 @@
         if (bentoTimeEl && (force || timeStr !== lastRenderedTimeStr)) {
           bentoTimeEl.textContent = timeStr;
         }
-        if (needDateUpdate) {
-          const { dateStr, lunar } = buildClockParts(now);
-          if (bentoDateEl) bentoDateEl.textContent = dateStr;
-          if (bentoLunarEl) {
-            bentoLunarEl.innerHTML = lunar.fullText
-              ? `${escapeHtml(lunar.fullText)}${lunar.festival ? `<span class="bento-fest-pill">${escapeHtml(lunar.festival)}</span>` : ""}`
-              : "";
+        if (needDateUpdate && compactDateEl) {
+          const { dateStr, compactDateStr, lunar } = buildClockParts(now);
+          compactDateEl.textContent = showCalendar ? compactDateStr : dateStr;
+          if (calendarChipBtnEl) {
+            const tip = lunar.fullText
+              ? `${lunar.fullText}${lunar.festival ? " · " + lunar.festival : ""}（点击展开日历）`
+              : "点击展开农历日历";
+            calendarChipBtnEl.title = tip;
           }
         }
       } else {
@@ -353,10 +414,10 @@
       lastRenderedTimeStr = timeStr;
       if (needDateUpdate) lastRenderedLunarDayKey = curDayKey;
 
-      // 跨午夜自动刷新日历高亮
+      // 跨午夜仅在日历浮层打开时刷新高亮，未打开时等下次点击再懒渲染
       if (curDayKey !== lastRenderedDayKey) {
         lastRenderedDayKey = curDayKey;
-        if (showCalendar) renderCalendarCard();
+        if (showCalendar && openPopover === "calendar") renderCalendarCard();
       }
     }
 
@@ -492,6 +553,7 @@
     }
 
     function renderWeatherSection() {
+      syncWeatherChip();
       const slot = bentoSlot.querySelector("#bento-weather-slot");
       if (!slot) return;
 
@@ -502,13 +564,14 @@
         return;
       }
 
+      if (openPopover !== "weather") return;
+
       slot.style.display = "block";
       const d = weatherState.data;
       const savedCity = readSavedCity();
 
       if (weatherState.status === "loading" && !d) {
         slot.innerHTML = `
-          <div class="weather-divider"></div>
           <div class="weather-placeholder">
             <span>☁️ 正在获取实时天气与未来 3 天预报...</span>
           </div>
@@ -518,7 +581,6 @@
 
       if (weatherState.status === "error" && !d) {
         slot.innerHTML = `
-          <div class="weather-divider"></div>
           <div class="weather-placeholder">
             <span>⚠️ ${escapeHtml(weatherState.error || "天气加载失败")}</span>
             <button type="button" class="bento-mini-btn" id="weather-retry-btn">重试</button>
@@ -539,7 +601,6 @@
       const forecastList = Array.isArray(d.forecast) ? d.forecast.slice(0, 3) : [];
 
       slot.innerHTML = `
-        <div class="weather-divider"></div>
         <div class="weather-main-row">
           <div class="weather-now">
             <span class="weather-icon" aria-hidden="true">${desc.icon}</span>
@@ -768,14 +829,21 @@
 
     function renderShell() {
       const { showWeather, showCalendar, active } = getActiveFlags();
+      openPopover = null;
+      cityPickerOpen = false;
 
       if (!active) {
-        cityPickerOpen = false;
         bentoTimeEl = null;
-        bentoDateEl = null;
-        bentoLunarEl = null;
+        compactDateEl = null;
+        weatherAnchorEl = null;
+        calendarAnchorEl = null;
+        weatherChipBtnEl = null;
+        weatherChipIconEl = null;
+        calendarChipBtnEl = null;
+        weatherPopoverEl = null;
+        calendarPopoverEl = null;
         bentoSlot.style.display = "none";
-        bentoSlot.className = "bento-dashboard";
+        bentoSlot.className = "compact-hero";
         bentoSlot.innerHTML = "";
         if (heroClassicEl) heroClassicEl.style.display = "";
         updateClocks(true);
@@ -783,38 +851,83 @@
       }
 
       if (heroClassicEl) heroClassicEl.style.display = "none";
-      bentoSlot.style.display = "grid";
-      bentoSlot.className = showCalendar ? "bento-dashboard" : "bento-dashboard single";
+      bentoSlot.style.display = "flex";
+      bentoSlot.className = "compact-hero";
 
       const now = new Date();
-      const { timeStr, dateStr, lunar } = buildClockParts(now);
+      const { timeStr, dateStr, compactDateStr, lunar } = buildClockParts(now);
+      const calTip = lunar.fullText
+        ? `${lunar.fullText}${lunar.festival ? " · " + lunar.festival : ""}（点击展开日历）`
+        : "点击展开农历日历";
 
       bentoSlot.innerHTML = `
-        <div class="bento-card bento-left-card${showWeather ? "" : " compact-clock"}">
-          <div class="bento-clock-block">
-            <div class="bento-clock-time" id="bento-clock-time">${escapeHtml(timeStr)}</div>
-            <div class="bento-clock-date" id="bento-clock-date">${escapeHtml(dateStr)}</div>
-            <div class="bento-clock-lunar" id="bento-clock-lunar">
-              ${escapeHtml(lunar.fullText)}${lunar.festival ? `<span class="bento-fest-pill">${escapeHtml(lunar.festival)}</span>` : ""}
-            </div>
-          </div>
-          <div class="bento-weather-slot" id="bento-weather-slot"></div>
+        <div class="compact-time-row">
+          <div class="compact-clock-time" id="bento-clock-time">${escapeHtml(timeStr)}</div>
+          ${
+            showWeather
+              ? `<div class="widget-anchor weather-anchor" id="weather-anchor">
+                  <button type="button" class="weather-chip" id="weather-chip-btn" aria-expanded="false" aria-haspopup="dialog" title="正在获取天气...">
+                    <span class="weather-chip-icon" id="weather-chip-icon" aria-hidden="true">☁️</span>
+                  </button>
+                  <div class="widget-popover weather-popover" id="weather-popover" role="dialog" aria-label="天气详情" hidden>
+                    <div id="bento-weather-slot"></div>
+                  </div>
+                </div>`
+              : ""
+          }
         </div>
-        ${showCalendar ? `<div class="bento-card bento-calendar-card" id="bento-calendar-card"></div>` : ""}
+        <div class="compact-sub-row">
+          ${
+            showCalendar
+              ? `<div class="widget-anchor" id="calendar-anchor">
+                  <button type="button" class="calendar-chip" id="calendar-chip-btn" aria-expanded="false" aria-haspopup="dialog" title="${escapeHtml(calTip)}">
+                    <span class="calendar-chip-icon" aria-hidden="true">📅</span>
+                    <span id="compact-date-text">${escapeHtml(compactDateStr)}</span>
+                  </button>
+                  <div class="widget-popover calendar-popover" id="calendar-popover" role="dialog" aria-label="农历日历" hidden>
+                    <div class="bento-calendar-card" id="bento-calendar-card"></div>
+                  </div>
+                </div>`
+              : `<div class="clock-date compact-plain-date" id="compact-date-text">${escapeHtml(dateStr)}</div>`
+          }
+        </div>
       `;
 
       bentoTimeEl = bentoSlot.querySelector("#bento-clock-time");
-      bentoDateEl = bentoSlot.querySelector("#bento-clock-date");
-      bentoLunarEl = bentoSlot.querySelector("#bento-clock-lunar");
+      compactDateEl = bentoSlot.querySelector("#compact-date-text");
+      weatherAnchorEl = bentoSlot.querySelector("#weather-anchor");
+      calendarAnchorEl = bentoSlot.querySelector("#calendar-anchor");
+      weatherChipBtnEl = bentoSlot.querySelector("#weather-chip-btn");
+      weatherChipIconEl = bentoSlot.querySelector("#weather-chip-icon");
+      calendarChipBtnEl = bentoSlot.querySelector("#calendar-chip-btn");
+      weatherPopoverEl = bentoSlot.querySelector("#weather-popover");
+      calendarPopoverEl = bentoSlot.querySelector("#calendar-popover");
+
       lastRenderedTimeStr = timeStr;
       lastRenderedLunarDayKey = dateKey(now);
 
-      if (showWeather) {
-        renderWeatherSection();
-        loadWeather({ force: false });
+      if (weatherChipBtnEl) {
+        weatherChipBtnEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePopover("weather");
+        });
       }
-      if (showCalendar) {
-        renderCalendarCard();
+      if (weatherPopoverEl) {
+        weatherPopoverEl.addEventListener("click", (e) => e.stopPropagation());
+      }
+      if (calendarChipBtnEl) {
+        calendarChipBtnEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePopover("calendar");
+        });
+      }
+      if (calendarPopoverEl) {
+        calendarPopoverEl.addEventListener("click", (e) => e.stopPropagation());
+      }
+
+      if (showWeather) {
+        syncWeatherChip();
+        loadWeather({ force: false });
       }
     }
 
@@ -854,6 +967,14 @@
       }
     }
 
+    document.addEventListener("click", (e) => {
+      if (!openPopover || !e.target.isConnected) return;
+      const activeAnchor = openPopover === "weather" ? weatherAnchorEl : calendarAnchorEl;
+      if (activeAnchor && !activeAnchor.contains(e.target)) {
+        closePopovers();
+      }
+    });
+
     // 统一驱动时钟（页面隐藏时自动暂停，切回时立即刷新）
     updateClocks(true);
     syncClockTimer();
@@ -868,7 +989,11 @@
         if (!cityPickerOpen) return;
         cityPickerOpen = false;
         renderWeatherSection();
-      }
+      },
+      isPopoverOpen() {
+        return !!openPopover;
+      },
+      closePopovers
     };
   }
 
