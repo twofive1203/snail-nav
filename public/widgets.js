@@ -314,6 +314,41 @@
     return next;
   }
 
+  function formatLunarLabel(monthNum, dayNum, isLeap = false) {
+    const m = LUNAR_MONTHS[monthNum] || `${monthNum}月`;
+    const d = LUNAR_DAYS[dayNum] || `${dayNum}日`;
+    return `农历${isLeap ? "闰" : ""}${m}${d}`;
+  }
+
+  function resolveNextLunarDate(monthNum, dayNum, isLeap, today) {
+    const m = Math.round(Number(monthNum));
+    const d = Math.round(Number(dayNum));
+    if (m < 1 || m > 12 || d < 1 || d > 30) return null;
+    const base = startOfDay(today);
+
+    const findMatch = (matchLeap) => {
+      for (let i = 0; i <= 400; i++) {
+        const cur = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+        const info = getLunarBase(cur);
+        if (!info.monthNum || !info.dayNum) continue;
+        if (matchLeap ? !info.isLeap : info.isLeap) continue;
+        if (info.monthNum !== m) continue;
+        if (info.dayNum === d) return cur;
+        // 农历小月无三十时，自动对应廿九
+        if (d === 30 && info.dayNum === 29) {
+          const nextDay = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1);
+          const nextInfo = getLunarBase(nextDay);
+          if (nextInfo.dayNum === 1) return cur;
+        }
+      }
+      return null;
+    };
+
+    const exact = findMatch(!!isLeap);
+    if (exact) return exact;
+    return isLeap ? findMatch(false) : null;
+  }
+
   function getUpcomingFestivals(today, limit = 5) {
     const results = [];
     const seen = new Set();
@@ -444,6 +479,7 @@
     let stateLoadedForKey = "";
     let todoActiveTab = "todo"; // todo | note
     let countdownFormOpen = false;
+    let countdownFormCalendar = "lunar"; // solar | lunar (默认农历方便记生日)
     let cachedFestivalsDayKey = "";
     let cachedFestivals = [];
 
@@ -1182,11 +1218,15 @@
       const list = Array.isArray(widgetsState.countdowns) ? widgetsState.countdowns : [];
       return list
         .map((item) => {
-          const targetDate = resolveCountdownDate(item.date, item.repeat, today);
+          const isLunar = item.calendar === "lunar";
+          const targetDate = isLunar
+            ? resolveNextLunarDate(item.lunarMonth, item.lunarDay, !!item.lunarLeap, today)
+            : resolveCountdownDate(item.date, item.repeat, today);
           if (!targetDate) return null;
           const daysLeft = diffDays(today, targetDate);
           return {
             ...item,
+            calendar: isLunar ? "lunar" : "solar",
             targetDate,
             daysLeft,
             isFestival: false
@@ -1222,10 +1262,19 @@
       return { text: `已过 ${Math.abs(daysLeft)} 天`, cls: "is-past" };
     }
 
-    function renderCountdownCard() {
+    function renderCountdownCard(preservedDraft = null) {
       const card = bentoSlot.querySelector("#bento-countdown-card");
       if (!card) return;
       const today = startOfDay(new Date());
+      const todayLunar = getLunarBase(today);
+      const draftTitle = preservedDraft && typeof preservedDraft.title === "string"
+        ? preservedDraft.title
+        : "";
+      const defaultLunarMonth = (preservedDraft && preservedDraft.lunarMonth) || todayLunar.monthNum || 1;
+      const defaultLunarDay = (preservedDraft && preservedDraft.lunarDay) || todayLunar.dayNum || 1;
+      const defaultLunarLeap = !!(preservedDraft && preservedDraft.lunarLeap);
+      const defaultSolarDate = (preservedDraft && preservedDraft.date) || dateKey(today);
+
       const customItems = getCustomCountdownItems(today).sort((a, b) => {
         const aUp = a.daysLeft >= 0;
         const bUp = b.daysLeft >= 0;
@@ -1235,6 +1284,19 @@
       });
       const festivals = getFestivalsForToday(today).slice(0, 4);
 
+      const lunarMonthOptions = [];
+      for (let m = 1; m <= 12; m++) {
+        lunarMonthOptions.push(
+          `<option value="${m}"${m === defaultLunarMonth ? " selected" : ""}>${LUNAR_MONTHS[m]}</option>`
+        );
+      }
+      const lunarDayOptions = [];
+      for (let d = 1; d <= 30; d++) {
+        lunarDayOptions.push(
+          `<option value="${d}"${d === defaultLunarDay ? " selected" : ""}>${LUNAR_DAYS[d]}</option>`
+        );
+      }
+
       card.innerHTML = `
         <div class="widget-card-header">
           <span class="widget-card-title">⏳ 倒计时 &amp; 纪念日</span>
@@ -1243,10 +1305,28 @@
         ${
           countdownFormOpen
             ? `<form class="cd-form" id="cd-add-form">
-                <input type="text" class="city-picker-input" id="cd-title-input" maxlength="40" placeholder="事件名称（如：发薪日、生日）" required />
-                <div class="cd-form-row">
-                  <input type="date" class="city-picker-input" id="cd-date-input" required />
-                  <label class="cd-repeat-check"><input type="checkbox" id="cd-repeat-input" checked /> 每年重复</label>
+                <div class="cd-form-top">
+                  <div class="widget-seg-tabs cd-cal-tabs">
+                    <button type="button" class="widget-seg-btn${countdownFormCalendar === "lunar" ? " active" : ""}" id="cd-mode-lunar">阴历</button>
+                    <button type="button" class="widget-seg-btn${countdownFormCalendar === "solar" ? " active" : ""}" id="cd-mode-solar">公历</button>
+                  </div>
+                  <span class="cd-mode-hint">${countdownFormCalendar === "lunar" ? "每年自动换算公历" : "适合纪念日 / 发薪日"}</span>
+                </div>
+                <input type="text" class="cd-input" id="cd-title-input" maxlength="40" value="${escapeHtml(draftTitle)}" placeholder="${countdownFormCalendar === "lunar" ? "事件名称（如：妈妈生日）" : "事件名称（如：发薪日、纪念日）"}" required />
+                ${
+                  countdownFormCalendar === "lunar"
+                    ? `<div class="cd-lunar-row">
+                        <select class="cd-select" id="cd-lunar-month" aria-label="阴历月份">${lunarMonthOptions.join("")}</select>
+                        <select class="cd-select" id="cd-lunar-day" aria-label="阴历日期">${lunarDayOptions.join("")}</select>
+                        <label class="cd-check-label"><input type="checkbox" id="cd-lunar-leap"${defaultLunarLeap ? " checked" : ""} /> 闰月</label>
+                      </div>`
+                    : `<div class="cd-solar-row">
+                        <input type="date" class="cd-input cd-date-input" id="cd-date-input" value="${escapeHtml(defaultSolarDate)}" required />
+                        <label class="cd-check-label"><input type="checkbox" id="cd-repeat-input" checked /> 每年重复</label>
+                      </div>`
+                }
+                <div class="cd-form-actions">
+                  <span class="cd-preview-text" id="cd-preview-text"></span>
                   <button type="submit" class="bento-mini-btn cd-submit-btn">保存</button>
                 </div>
               </form>`
@@ -1256,7 +1336,9 @@
           customItems.length > 0
             ? `<div class="widget-section-label">我的倒计时</div>
                <div class="cd-list" id="cd-custom-list"></div>`
-            : `<div class="widget-empty-hint">暂无自定义倒计时，点右上角「+ 添加」记录重要日子</div>`
+            : countdownFormOpen
+              ? ""
+              : `<div class="widget-empty-hint">暂无自定义倒计时，点右上角「+ 添加」可记阴历生日或重要日子</div>`
         }
         <div class="widget-section-label">近期节日</div>
         <div class="cd-list cd-fest-list">
@@ -1291,17 +1373,95 @@
 
       const form = card.querySelector("#cd-add-form");
       if (form) {
-        const dateInp = form.querySelector("#cd-date-input");
-        if (dateInp && !dateInp.value) dateInp.value = dateKey(today);
+        const titleInp = form.querySelector("#cd-title-input");
+        const previewEl = form.querySelector("#cd-preview-text");
+
+        const updateLunarPreview = () => {
+          if (!previewEl) return;
+          if (countdownFormCalendar === "lunar") {
+            const m = Number(form.querySelector("#cd-lunar-month").value);
+            const d = Number(form.querySelector("#cd-lunar-day").value);
+            const leap = form.querySelector("#cd-lunar-leap").checked;
+            const nextDt = resolveNextLunarDate(m, d, leap, today);
+            if (nextDt) {
+              const left = diffDays(today, nextDt);
+              previewEl.textContent = left === 0
+                ? `下次：今天 (${dateKey(nextDt)})`
+                : `下次：${dateKey(nextDt)}（${left}天后）`;
+            } else {
+              previewEl.textContent = "";
+            }
+          } else {
+            previewEl.textContent = "";
+          }
+        };
+
+        const captureDraft = () => ({
+          title: titleInp ? titleInp.value : "",
+          date: form.querySelector("#cd-date-input") ? form.querySelector("#cd-date-input").value : defaultSolarDate,
+          lunarMonth: form.querySelector("#cd-lunar-month") ? Number(form.querySelector("#cd-lunar-month").value) : defaultLunarMonth,
+          lunarDay: form.querySelector("#cd-lunar-day") ? Number(form.querySelector("#cd-lunar-day").value) : defaultLunarDay,
+          lunarLeap: form.querySelector("#cd-lunar-leap") ? form.querySelector("#cd-lunar-leap").checked : defaultLunarLeap
+        });
+
+        card.querySelector("#cd-mode-lunar").addEventListener("click", () => {
+          if (countdownFormCalendar === "lunar") return;
+          const draft = captureDraft();
+          countdownFormCalendar = "lunar";
+          renderCountdownCard(draft);
+        });
+        card.querySelector("#cd-mode-solar").addEventListener("click", () => {
+          if (countdownFormCalendar === "solar") return;
+          const draft = captureDraft();
+          countdownFormCalendar = "solar";
+          renderCountdownCard(draft);
+        });
+
+        if (countdownFormCalendar === "lunar") {
+          form.querySelector("#cd-lunar-month").addEventListener("change", updateLunarPreview);
+          form.querySelector("#cd-lunar-day").addEventListener("change", updateLunarPreview);
+          form.querySelector("#cd-lunar-leap").addEventListener("change", updateLunarPreview);
+          updateLunarPreview();
+        }
+
         form.addEventListener("submit", (e) => {
           e.preventDefault();
-          const title = form.querySelector("#cd-title-input").value.trim().slice(0, 40);
-          const date = form.querySelector("#cd-date-input").value;
-          const repeat = form.querySelector("#cd-repeat-input").checked ? "yearly" : "none";
-          if (!title || !parseIsoDate(date)) return;
+          const title = titleInp.value.trim().slice(0, 40);
+          if (!title) return;
+
+          let newItem = null;
+          if (countdownFormCalendar === "lunar") {
+            const lunarMonth = Number(form.querySelector("#cd-lunar-month").value);
+            const lunarDay = Number(form.querySelector("#cd-lunar-day").value);
+            const lunarLeap = form.querySelector("#cd-lunar-leap").checked;
+            const nextDt = resolveNextLunarDate(lunarMonth, lunarDay, lunarLeap, today);
+            if (!nextDt) return;
+            newItem = {
+              id: makeId("c"),
+              title,
+              calendar: "lunar",
+              lunarMonth,
+              lunarDay,
+              lunarLeap,
+              date: dateKey(nextDt),
+              repeat: "yearly"
+            };
+          } else {
+            const date = form.querySelector("#cd-date-input").value;
+            const repeat = form.querySelector("#cd-repeat-input").checked ? "yearly" : "none";
+            if (!parseIsoDate(date)) return;
+            newItem = {
+              id: makeId("c"),
+              title,
+              calendar: "solar",
+              date,
+              repeat
+            };
+          }
+
           widgetsState.countdowns = [
             ...(Array.isArray(widgetsState.countdowns) ? widgetsState.countdowns : []),
-            { id: makeId("c"), title, date, repeat }
+            newItem
           ].slice(0, 20);
           countdownFormOpen = false;
           syncCountdownChip();
@@ -1316,10 +1476,18 @@
           const row = document.createElement("div");
           row.className = "cd-item";
           const badge = formatCountdownBadge(item.daysLeft);
-          const dateLabel = item.repeat === "yearly" ? `${item.date.slice(5)} · 每年` : item.date;
+          const isLunar = item.calendar === "lunar";
+          const dateLabel = isLunar
+            ? `${formatLunarLabel(item.lunarMonth, item.lunarDay, item.lunarLeap)} · ${dateKey(item.targetDate)}`
+            : item.repeat === "yearly"
+              ? `${item.date.slice(5)} · 每年`
+              : item.date;
           row.innerHTML = `
             <div class="cd-item-info">
-              <span class="cd-item-title">${escapeHtml(item.title)}</span>
+              <div class="cd-item-title-row">
+                ${isLunar ? `<span class="cd-cal-tag is-lunar">阴</span>` : ""}
+                <span class="cd-item-title">${escapeHtml(item.title)}</span>
+              </div>
               <span class="cd-item-date">${escapeHtml(dateLabel)}</span>
             </div>
             <div class="cd-item-actions">

@@ -76,13 +76,38 @@ function sanitizeState(body) {
         .map((item, idx) => {
           if (!item || typeof item !== "object") return null;
           const title = String(item.title || "").trim().slice(0, 40);
+          if (!title) return null;
+          const id = sanitizeId(item.id, `c_${Date.now()}_${idx}`);
+          const repeat = item.repeat === "yearly" ? "yearly" : "none";
+          const calendar = item.calendar === "lunar" ? "lunar" : "solar";
+
+          if (calendar === "lunar") {
+            const lunarMonth = Math.round(Number(item.lunarMonth));
+            const lunarDay = Math.round(Number(item.lunarDay));
+            if (lunarMonth < 1 || lunarMonth > 12 || lunarDay < 1 || lunarDay > 30) return null;
+            const date = isValidDateStr(String(item.date || "").trim())
+              ? String(item.date).trim()
+              : "";
+            return {
+              id,
+              title,
+              calendar: "lunar",
+              lunarMonth,
+              lunarDay,
+              lunarLeap: !!item.lunarLeap,
+              date,
+              repeat: "yearly"
+            };
+          }
+
           const date = String(item.date || "").trim();
-          if (!title || !isValidDateStr(date)) return null;
+          if (!isValidDateStr(date)) return null;
           return {
-            id: sanitizeId(item.id, `c_${Date.now()}_${idx}`),
+            id,
             title,
+            calendar: "solar",
             date,
-            repeat: item.repeat === "yearly" ? "yearly" : "none"
+            repeat
           };
         })
         .filter(Boolean)

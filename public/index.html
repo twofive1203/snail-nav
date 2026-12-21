@@ -716,24 +716,73 @@
     .cd-form {
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      padding: 10px;
-      border-radius: 12px;
-      background: rgba(8, 13, 26, 0.85);
-      border: 1px solid rgba(0, 242, 254, 0.28);
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
     }
-    .cd-form-row {
+    .cd-form-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cd-cal-tabs .widget-seg-btn {
+      padding: 3px 10px;
+      font-size: 11.5px;
+    }
+    .cd-mode-hint {
+      font-size: 11px;
+      color: var(--text-sub);
+      opacity: 0.85;
+    }
+    .cd-input,
+    .cd-select {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(8, 13, 26, 0.72);
+      color: var(--text-main);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s, background-color 0.18s;
+    }
+    .cd-input::placeholder { color: #64748b; }
+    .cd-input:focus,
+    .cd-select:focus {
+      border-color: rgba(0, 242, 254, 0.55);
+      box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.12);
+      background: rgba(8, 13, 26, 0.9);
+    }
+    .cd-select {
+      cursor: pointer;
+      padding: 0 8px;
+      color-scheme: dark;
+    }
+    .cd-select option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .cd-lunar-row,
+    .cd-solar-row {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
     }
-    .cd-form-row input[type="date"] {
+    .cd-lunar-row .cd-select {
       flex: 1;
-      min-width: 128px;
+      min-width: 0;
+    }
+    .cd-date-input {
+      flex: 1;
+      min-width: 0;
       color-scheme: dark;
     }
-    .cd-repeat-check {
+    .cd-check-label {
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -741,35 +790,125 @@
       color: var(--text-sub);
       cursor: pointer;
       user-select: none;
-    }
-    .cd-repeat-check input { accent-color: var(--accent-1); }
-    .cd-submit-btn {
-      background: linear-gradient(135deg, rgba(0, 242, 254, 0.26), rgba(168, 85, 247, 0.34));
-      border-color: rgba(0, 242, 254, 0.45);
+      white-space: nowrap;
       flex-shrink: 0;
     }
+    .cd-check-label input {
+      accent-color: #38bdf8;
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+    .cd-form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .cd-preview-text {
+      font-size: 11.5px;
+      color: #7dd3fc;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cd-submit-btn {
+      height: 30px;
+      padding: 0 14px;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.24), rgba(168, 85, 247, 0.34));
+      border-color: rgba(0, 242, 254, 0.42);
+      font-weight: 500;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    /* 统一暗色细滚动条，避免 Windows 默认亮色滚动条破坏质感 */
+    .cd-list,
+    .todo-list,
+    .todo-note-area,
+    .city-picker-results {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+    }
+    .cd-list::-webkit-scrollbar,
+    .todo-list::-webkit-scrollbar,
+    .todo-note-area::-webkit-scrollbar,
+    .city-picker-results::-webkit-scrollbar {
+      width: 5px;
+    }
+    .cd-list::-webkit-scrollbar-track,
+    .todo-list::-webkit-scrollbar-track,
+    .todo-note-area::-webkit-scrollbar-track,
+    .city-picker-results::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .cd-list::-webkit-scrollbar-thumb,
+    .todo-list::-webkit-scrollbar-thumb,
+    .todo-note-area::-webkit-scrollbar-thumb,
+    .city-picker-results::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+    }
+    .cd-list::-webkit-scrollbar-thumb:hover,
+    .todo-list::-webkit-scrollbar-thumb:hover,
+    .todo-note-area::-webkit-scrollbar-thumb:hover,
+    .city-picker-results::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 242, 254, 0.42);
+    }
+
     .cd-list {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 170px;
+      max-height: 196px;
       overflow-y: auto;
+      padding-right: 2px;
     }
-    .cd-fest-list { max-height: 165px; }
+    .cd-fest-list { max-height: 248px; }
     .cd-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.05);
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045);
       border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: background-color 0.16s, border-color 0.16s;
+    }
+    .cd-item:hover {
+      background: rgba(255, 255, 255, 0.075);
+      border-color: rgba(255, 255, 255, 0.14);
     }
     .cd-item-info {
       display: flex;
       flex-direction: column;
+      gap: 2px;
       min-width: 0;
+    }
+    .cd-item-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cd-cal-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 5px;
+      height: 16px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .cd-cal-tag.is-lunar {
+      color: #ddd6fe;
+      background: rgba(168, 85, 247, 0.24);
+      border: 1px solid rgba(168, 85, 247, 0.42);
     }
     .cd-item-title {
       font-size: 13px;
@@ -783,6 +922,7 @@
       font-size: 11px;
       color: var(--text-sub);
       font-variant-numeric: tabular-nums;
+      opacity: 0.9;
     }
     .cd-item-actions {
       display: inline-flex;
@@ -791,25 +931,25 @@
       flex-shrink: 0;
     }
     .cd-badge {
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 600;
-      color: #bae6fd;
-      background: rgba(0, 242, 254, 0.14);
-      border: 1px solid rgba(0, 242, 254, 0.3);
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.28);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     .cd-badge.is-today {
       color: #fef3c7;
-      background: rgba(245, 158, 11, 0.24);
-      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.45);
     }
     .cd-badge.is-past {
       color: #e2e8f0;
-      background: rgba(168, 85, 247, 0.2);
-      border-color: rgba(168, 85, 247, 0.4);
+      background: rgba(168, 85, 247, 0.18);
+      border-color: rgba(168, 85, 247, 0.36);
     }
 
     /* 待办 & 便签 */
