@@ -6,6 +6,7 @@
   const CACHE_TTL_MS = 15 * 60 * 1000;
   const NOTE_SAVE_DEBOUNCE_MS = 600;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const CUSTOM_COUNTDOWN_PRIORITY_DAYS = 30;
   const POMO_MODES = {
     focus: { label: "专注", defaultMinutes: 25 },
     short: { label: "短休", defaultMinutes: 5 },
@@ -1227,6 +1228,7 @@
           return {
             ...item,
             calendar: isLunar ? "lunar" : "solar",
+            pinned: !!item.pinned,
             targetDate,
             daysLeft,
             isFestival: false
@@ -1235,25 +1237,53 @@
         .filter(Boolean);
     }
 
+    function pickCountdownForChip(today) {
+      const customAll = getCustomCountdownItems(today);
+      // 1. 手动置顶的自定义倒计时始终优先（支持已过纪念日正计时）
+      const pinned = customAll.find((item) => item.pinned);
+      if (pinned) return pinned;
+
+      const customUpcoming = customAll
+        .filter((item) => item.daysLeft >= 0)
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+      const nearestCustom = customUpcoming[0] || null;
+      const nearestFest = getFestivalsForToday(today)[0] || null;
+
+      // 2. 自定义倒计时进入 30 天内时优先显示自定义
+      if (nearestCustom && nearestCustom.daysLeft <= CUSTOM_COUNTDOWN_PRIORITY_DAYS) {
+        return nearestCustom;
+      }
+
+      // 3. 否则在较远的自定义倒计时与近期节日之间取更近的（同天优先自定义）
+      if (nearestCustom && nearestFest) {
+        return nearestCustom.daysLeft <= nearestFest.daysLeft ? nearestCustom : nearestFest;
+      }
+      return nearestCustom || nearestFest || null;
+    }
+
     function syncCountdownChip() {
       if (!countdownChipTextEl || !countdownChipBtnEl) return;
       const today = startOfDay(new Date());
-      const customUpcoming = getCustomCountdownItems(today)
-        .filter((item) => item.daysLeft >= 0)
-        .sort((a, b) => a.daysLeft - b.daysLeft);
-      const festUpcoming = getFestivalsForToday(today);
-      const top = customUpcoming[0] || festUpcoming[0] || null;
+      const top = pickCountdownForChip(today);
 
       if (!top) {
+        countdownChipBtnEl.classList.remove("is-today");
         countdownChipTextEl.textContent = "倒计时";
         countdownChipBtnEl.title = "点击查看倒计时与纪念日";
         return;
       }
-      const label = top.daysLeft === 0
-        ? `今天 · ${top.title}`
-        : `距${top.title} ${top.daysLeft}天`;
+      countdownChipBtnEl.classList.toggle("is-today", top.daysLeft === 0);
+      let label;
+      if (top.daysLeft === 0) {
+        label = `今天 · ${top.title}`;
+      } else if (top.daysLeft > 0) {
+        label = `距${top.title} ${top.daysLeft}天`;
+      } else {
+        label = `${top.title} 已${Math.abs(top.daysLeft)}天`;
+      }
+      const pinNote = top.pinned ? " · 已置顶" : "";
       countdownChipTextEl.textContent = label;
-      countdownChipBtnEl.title = `${label}（${dateKey(top.targetDate)}，点击展开）`;
+      countdownChipBtnEl.title = `${label}（${dateKey(top.targetDate)}${pinNote}，点击展开）`;
     }
 
     function formatCountdownBadge(daysLeft) {
@@ -1276,6 +1306,7 @@
       const defaultSolarDate = (preservedDraft && preservedDraft.date) || dateKey(today);
 
       const customItems = getCustomCountdownItems(today).sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         const aUp = a.daysLeft >= 0;
         const bUp = b.daysLeft >= 0;
         if (aUp !== bUp) return aUp ? -1 : 1;
@@ -1474,7 +1505,7 @@
       if (customListEl) {
         customItems.forEach((item) => {
           const row = document.createElement("div");
-          row.className = "cd-item";
+          row.className = `cd-item${item.pinned ? " is-pinned" : ""}`;
           const badge = formatCountdownBadge(item.daysLeft);
           const isLunar = item.calendar === "lunar";
           const dateLabel = isLunar
@@ -1492,9 +1523,20 @@
             </div>
             <div class="cd-item-actions">
               <span class="cd-badge ${badge.cls}">${escapeHtml(badge.text)}</span>
-              <button type="button" class="widget-del-btn" title="删除">✕</button>
+              <button type="button" class="widget-pin-btn${item.pinned ? " is-pinned" : ""}" title="${item.pinned ? "取消置顶" : "置顶到首页胶囊显示"}" aria-label="${item.pinned ? "取消置顶" : "置顶"}">📌</button>
+              <button type="button" class="widget-del-btn" title="删除" aria-label="删除">✕</button>
             </div>
           `;
+          row.querySelector(".widget-pin-btn").addEventListener("click", () => {
+            const nextPinned = !item.pinned;
+            widgetsState.countdowns = (widgetsState.countdowns || []).map((c) => ({
+              ...c,
+              pinned: c.id === item.id ? nextPinned : false
+            }));
+            syncCountdownChip();
+            renderCountdownCard();
+            scheduleSaveWidgetsState(true);
+          });
           row.querySelector(".widget-del-btn").addEventListener("click", () => {
             widgetsState.countdowns = (widgetsState.countdowns || []).filter((c) => c.id !== item.id);
             syncCountdownChip();

@@ -70,6 +70,7 @@ function sanitizeState(body) {
 
   const note = typeof src.note === "string" ? src.note.slice(0, 5000) : "";
 
+  let hasPinned = false;
   const countdowns = Array.isArray(src.countdowns)
     ? src.countdowns
         .slice(0, 20)
@@ -80,11 +81,13 @@ function sanitizeState(body) {
           const id = sanitizeId(item.id, `c_${Date.now()}_${idx}`);
           const repeat = item.repeat === "yearly" ? "yearly" : "none";
           const calendar = item.calendar === "lunar" ? "lunar" : "solar";
+          const pinned = !hasPinned && !!item.pinned;
 
           if (calendar === "lunar") {
             const lunarMonth = Math.round(Number(item.lunarMonth));
             const lunarDay = Math.round(Number(item.lunarDay));
             if (lunarMonth < 1 || lunarMonth > 12 || lunarDay < 1 || lunarDay > 30) return null;
+            if (pinned) hasPinned = true;
             const date = isValidDateStr(String(item.date || "").trim())
               ? String(item.date).trim()
               : "";
@@ -96,18 +99,21 @@ function sanitizeState(body) {
               lunarDay,
               lunarLeap: !!item.lunarLeap,
               date,
-              repeat: "yearly"
+              repeat: "yearly",
+              pinned
             };
           }
 
           const date = String(item.date || "").trim();
           if (!isValidDateStr(date)) return null;
+          if (pinned) hasPinned = true;
           return {
             id,
             title,
             calendar: "solar",
             date,
-            repeat
+            repeat,
+            pinned
           };
         })
         .filter(Boolean)
