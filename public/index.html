@@ -1147,10 +1147,11 @@
       margin: 18px auto 0;
       display: flex;
       align-items: center;
+      gap: 6px;
       background: rgba(15, 23, 42, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 50px;
-      padding: 6px 8px 6px 14px;
+      padding: 6px;
       box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       transition: border-color 0.25s, box-shadow 0.25s;
     }
@@ -1160,41 +1161,183 @@
       box-shadow: 0 0 28px rgba(0, 242, 254, 0.25);
     }
 
-    .engine-select {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-main);
-      border: none;
-      border-radius: 30px;
-      padding: 8px 12px;
-      font-size: 13px;
-      outline: none;
-      cursor: pointer;
-      margin-right: 10px;
+    .engine-picker {
+      position: relative;
+      flex-shrink: 0;
     }
 
-    .engine-select option { background: #0f172a; color: #fff; }
+    .engine-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 40px;
+      padding: 0 14px 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-main);
+      font-size: 13.5px;
+      font-weight: 500;
+      font-family: inherit;
+      line-height: 1;
+      cursor: pointer;
+      outline: none;
+      white-space: nowrap;
+      user-select: none;
+      transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s, color 0.2s;
+    }
+
+    .engine-trigger:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .engine-trigger:focus-visible {
+      border-color: rgba(0, 242, 254, 0.65);
+      box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.16);
+    }
+
+    .engine-trigger[aria-expanded="true"] {
+      background: rgba(0, 242, 254, 0.12);
+      border-color: rgba(0, 242, 254, 0.5);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(0, 242, 254, 0.16);
+    }
+
+    .engine-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .engine-icon svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .engine-label {
+      letter-spacing: 0.2px;
+    }
+
+    .engine-chevron {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      color: var(--text-sub);
+      margin-left: 1px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s;
+    }
+
+    .engine-trigger:hover .engine-chevron,
+    .engine-trigger[aria-expanded="true"] .engine-chevron {
+      color: var(--text-main);
+    }
+
+    .engine-trigger[aria-expanded="true"] .engine-chevron {
+      transform: rotate(180deg);
+    }
+
+    .engine-menu {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 0;
+      min-width: 152px;
+      padding: 6px;
+      border-radius: 16px;
+      background: linear-gradient(155deg, rgba(16, 24, 44, 0.97), rgba(9, 14, 28, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 65;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transform-origin: top left;
+      animation: engineMenuIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .engine-menu[hidden] { display: none; }
+
+    @keyframes engineMenuIn {
+      from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .engine-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 11px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 13.5px;
+      font-weight: 500;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .engine-option:hover,
+    .engine-option:focus-visible {
+      background: rgba(255, 255, 255, 0.09);
+      color: #ffffff;
+    }
+
+    .engine-option.is-active {
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.16), rgba(168, 85, 247, 0.2));
+      border-color: rgba(0, 242, 254, 0.38);
+      color: #ffffff;
+    }
+
+    .engine-option-check {
+      margin-left: auto;
+      width: 14px;
+      height: 14px;
+      color: var(--accent-1);
+      opacity: 0;
+      flex-shrink: 0;
+      transition: opacity 0.15s;
+    }
+
+    .engine-option.is-active .engine-option-check {
+      opacity: 1;
+    }
 
     .search-input {
       flex: 1;
+      min-width: 0;
       background: transparent;
       border: none;
       outline: none;
       color: var(--text-main);
       font-size: 15px;
-      padding: 8px 6px;
+      padding: 8px 8px;
     }
 
     .search-input::placeholder { color: #64748b; }
 
     .search-btn {
+      flex-shrink: 0;
+      height: 40px;
       background: linear-gradient(135deg, var(--accent-2), var(--accent-3));
       border: none;
       color: #fff;
-      padding: 10px 22px;
-      border-radius: 40px;
+      padding: 0 22px;
+      border-radius: 999px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       transition: transform 0.2s, filter 0.2s;
     }
 
@@ -1585,12 +1728,24 @@
         transform: translateX(-50%);
         padding: 14px;
       }
+      .engine-trigger {
+        height: 38px;
+        padding: 0 11px 0 10px;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .search-btn {
+        height: 38px;
+        padding: 0 16px;
+        font-size: 13.5px;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .aurora-orb,
       .compact-hero,
       .widget-popover,
+      .engine-menu,
       .tab-panel {
         animation: none !important;
       }
@@ -1599,6 +1754,8 @@
       .link-card,
       .tab-item,
       .search-box,
+      .engine-trigger,
+      .engine-chevron,
       .local-filter-box {
         transition: none !important;
       }
@@ -1627,13 +1784,24 @@
       <div class="compact-hero" id="bento-slot" style="display:none;"></div>
 
       <form class="search-box" id="search-form">
-        <select class="engine-select" id="engine-select" aria-label="搜索引擎">
-          <option value="https://www.baidu.com/s?wd=">百度</option>
-          <option value="https://www.google.com/search?q=">Google</option>
-          <option value="https://www.bing.com/search?q=">Bing</option>
-          <option value="https://github.com/search?q=">GitHub</option>
-          <option value="https://search.bilibili.com/all?keyword=">B站</option>
-        </select>
+        <div class="engine-picker" id="engine-picker">
+          <button
+            type="button"
+            class="engine-trigger"
+            id="engine-trigger"
+            aria-label="切换搜索引擎"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="engine-menu"
+          >
+            <span class="engine-icon" id="engine-trigger-icon" aria-hidden="true"></span>
+            <span class="engine-label" id="engine-trigger-label">百度</span>
+            <svg class="engine-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4.25 6.25L8 10L11.75 6.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div class="engine-menu" id="engine-menu" role="listbox" aria-label="搜索引擎" hidden></div>
+        </div>
         <input type="text" class="search-input" id="search-input" placeholder="全网搜索，按 / 键快速聚焦..." autocomplete="off" />
         <button type="submit" class="search-btn">搜索</button>
       </form>
@@ -1982,7 +2150,7 @@
             </div>
           `;
           body.querySelector("#btn-fallback-web").addEventListener("click", () => {
-            window.open(engineSelect.value + encodeURIComponent(filterQuery), "_blank", "noopener,noreferrer");
+            window.open(currentEngine.url + encodeURIComponent(filterQuery), "_blank", "noopener,noreferrer");
           });
           body.querySelector("#btn-clear-empty").addEventListener("click", () => clearFilter(true));
         } else {
@@ -2048,37 +2216,177 @@
     });
 
     // 搜索引擎
-    const engineSelect = document.getElementById("engine-select");
-    const savedEngine = localStorage.getItem(ENGINE_KEY);
-    if (savedEngine) engineSelect.value = savedEngine;
-    engineSelect.addEventListener("change", () => localStorage.setItem(ENGINE_KEY, engineSelect.value));
+    const SEARCH_ENGINES = [
+      {
+        label: "百度",
+        url: "https://www.baidu.com/s?wd=",
+        icon: `<svg viewBox="0 0 24 24" fill="#4E6EF2"><ellipse cx="4.6" cy="11.2" rx="2.1" ry="2.9" transform="rotate(-14 4.6 11.2)"/><ellipse cx="9.2" cy="6.6" rx="2.2" ry="3.1" transform="rotate(-6 9.2 6.6)"/><ellipse cx="14.8" cy="6.6" rx="2.2" ry="3.1" transform="rotate(6 14.8 6.6)"/><ellipse cx="19.4" cy="11.2" rx="2.1" ry="2.9" transform="rotate(14 19.4 11.2)"/><path d="M12 11.5c-3.4 0-6.2 2.4-6.2 5.3 0 2 1.6 3.7 3.7 3.7 1 0 1.8-.3 2.5-.3s1.5.3 2.5.3c2.1 0 3.7-1.7 3.7-3.7 0-2.9-2.8-5.3-6.2-5.3z"/></svg>`
+      },
+      {
+        label: "Google",
+        url: "https://www.google.com/search?q=",
+        icon: `<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>`
+      },
+      {
+        label: "Bing",
+        url: "https://www.bing.com/search?q=",
+        icon: `<svg viewBox="0 0 24 24" fill="#38bdf8"><path d="M5.5 3L9.5 4.4V16.8L15.4 13.4L12.7 12.1L11.2 8.4L19 11.1V15.4L9.5 21L5.5 18.7V3Z"/></svg>`
+      },
+      {
+        label: "GitHub",
+        url: "https://github.com/search?q=",
+        icon: `<svg viewBox="0 0 24 24" fill="#f8fafc"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.72 0 0 .84-.27 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/></svg>`
+      },
+      {
+        label: "B站",
+        url: "https://search.bilibili.com/all?keyword=",
+        icon: `<svg viewBox="0 0 24 24" fill="#fb7299"><path d="M7.5 3.6a.9.9 0 0 1 1.27 0L11 5.8h2l2.23-2.2a.9.9 0 1 1 1.27 1.27L15.17 6.2H18a3.2 3.2 0 0 1 3.2 3.2v7.4A3.2 3.2 0 0 1 18 20H6a3.2 3.2 0 0 1-3.2-3.2V9.4A3.2 3.2 0 0 1 6 6.2h2.83L7.5 4.87a.9.9 0 0 1 0-1.27zM6 8a1.4 1.4 0 0 0-1.4 1.4v7.4A1.4 1.4 0 0 0 6 18.2h12a1.4 1.4 0 0 0 1.4-1.4V9.4A1.4 1.4 0 0 0 18 8H6zm2.6 3.3a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zm6.8 0a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1z"/></svg>`
+      }
+    ];
+
+    const enginePicker = document.getElementById("engine-picker");
+    const engineTrigger = document.getElementById("engine-trigger");
+    const engineTriggerIcon = document.getElementById("engine-trigger-icon");
+    const engineTriggerLabel = document.getElementById("engine-trigger-label");
+    const engineMenu = document.getElementById("engine-menu");
+    const searchInput = document.getElementById("search-input");
+
+    const savedEngineUrl = localStorage.getItem(ENGINE_KEY);
+    let currentEngine = SEARCH_ENGINES.find((item) => item.url === savedEngineUrl) || SEARCH_ENGINES[0];
+
+    function isEngineMenuOpen() {
+      return !engineMenu.hidden;
+    }
+
+    function renderEngineMenu() {
+      engineMenu.innerHTML = "";
+      SEARCH_ENGINES.forEach((engine) => {
+        const isActive = engine.url === currentEngine.url;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "engine-option" + (isActive ? " is-active" : "");
+        btn.setAttribute("role", "option");
+        btn.setAttribute("aria-selected", String(isActive));
+        btn.dataset.url = engine.url;
+        btn.innerHTML = `
+          <span class="engine-icon" aria-hidden="true">${engine.icon}</span>
+          <span>${engine.label}</span>
+          <svg class="engine-option-check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.5 8.5L6.5 11.5L12.5 4.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        `;
+        btn.addEventListener("click", () => {
+          selectEngine(engine, { focusInput: true });
+        });
+        engineMenu.appendChild(btn);
+      });
+    }
+
+    function syncEngineTrigger() {
+      engineTriggerIcon.innerHTML = currentEngine.icon;
+      engineTriggerLabel.textContent = currentEngine.label;
+      engineTrigger.setAttribute("aria-label", `切换搜索引擎，当前为 ${currentEngine.label}`);
+    }
+
+    function openEngineMenu(focusSelected = false) {
+      navWidgets.closePopovers();
+      renderEngineMenu();
+      engineMenu.hidden = false;
+      engineTrigger.setAttribute("aria-expanded", "true");
+      if (focusSelected) {
+        const activeBtn = engineMenu.querySelector(".engine-option.is-active") || engineMenu.querySelector(".engine-option");
+        if (activeBtn) activeBtn.focus();
+      }
+    }
+
+    function closeEngineMenu(restoreFocus = false) {
+      if (engineMenu.hidden) return;
+      engineMenu.hidden = true;
+      engineTrigger.setAttribute("aria-expanded", "false");
+      if (restoreFocus) engineTrigger.focus();
+    }
+
+    function selectEngine(engine, { focusInput = false } = {}) {
+      currentEngine = engine;
+      localStorage.setItem(ENGINE_KEY, engine.url);
+      syncEngineTrigger();
+      closeEngineMenu(false);
+      if (focusInput) searchInput.focus();
+    }
+
+    syncEngineTrigger();
+
+    engineTrigger.addEventListener("click", () => {
+      if (isEngineMenuOpen()) closeEngineMenu(false);
+      else openEngineMenu(false);
+    });
+
+    engineTrigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        openEngineMenu(true);
+      }
+    });
+
+    engineMenu.addEventListener("keydown", (e) => {
+      const options = Array.from(engineMenu.querySelectorAll(".engine-option"));
+      const idx = options.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        options[(idx + 1 + options.length) % options.length]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        options[(idx - 1 + options.length) % options.length]?.focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        options[0]?.focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        options[options.length - 1]?.focus();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeEngineMenu(true);
+      } else if (e.key === "Tab") {
+        closeEngineMenu(false);
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (isEngineMenuOpen() && !enginePicker.contains(e.target)) {
+        closeEngineMenu(false);
+      }
+    });
 
     document.getElementById("search-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      const q = document.getElementById("search-input").value.trim();
+      const q = searchInput.value.trim();
       if (!q) return;
-      window.open(engineSelect.value + encodeURIComponent(q), "_blank", "noopener,noreferrer");
+      window.open(currentEngine.url + encodeURIComponent(q), "_blank", "noopener,noreferrer");
     });
 
     // 快捷键
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        closeEngineMenu(false);
         localFilterInput.focus();
         localFilterInput.select();
         return;
       }
       const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
-      if (e.key === "Escape" && navWidgets.isCityPickerOpen()) {
+      if (e.key === "Escape" && isEngineMenuOpen()) {
+        closeEngineMenu(true);
+      } else if (e.key === "Escape" && navWidgets.isCityPickerOpen()) {
         navWidgets.closeCityPicker();
       } else if (e.key === "Escape" && navWidgets.isPopoverOpen()) {
         navWidgets.closePopovers();
       } else if (e.key === "Escape" && filterQuery) {
         clearFilter(true);
-      } else if (!isTyping && e.key === "/") {
+      } else if (!isTyping && !isEngineMenuOpen() && e.key === "/") {
         e.preventDefault();
-        document.getElementById("search-input").focus();
-      } else if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) {
+        searchInput.focus();
+      } else if (!isTyping && !isEngineMenuOpen() && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) {
         const idx = Number(e.key) - 1;
         if (config.groups[idx]) {
           clearFilter(false);
